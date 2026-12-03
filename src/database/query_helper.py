@@ -97,10 +97,14 @@ class QueryHelper:
             error_msg = cls._log_error(query.lastError(), sql)
             raise DatabaseError(error_msg)
         
+        # Only ask for the inserted id after an INSERT: on QPSQL lastInsertId()
+        # runs an extra query, which inside a transaction can break the next
+        # prepared statement ("unnamed prepared statement does not exist").
+        is_insert = sql.lstrip().upper().startswith("INSERT")
         return {
             'success': True,
             'rows_affected': query.numRowsAffected(),
-            'last_insert_id': query.lastInsertId()
+            'last_insert_id': query.lastInsertId() if is_insert else None
         }
     
     @classmethod
