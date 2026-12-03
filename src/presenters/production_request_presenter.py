@@ -152,6 +152,8 @@ class ProductionRequestPresenter(BasePresenter):
         actions: set[str] = set()
         note = ""
         editable = False
+        approve_blocked = ""
+        shortages = [i for i in items if float(i["stock_quantity"]) < float(i["quantity"])]
         if status == "DRAFT":
             if self._can(Permission.PRODUCTION_REQUESTS_EDIT):
                 editable = True
@@ -161,6 +163,10 @@ class ProductionRequestPresenter(BasePresenter):
         elif status == "SUBMITTED":
             if self._can(Permission.PRODUCTION_REQUESTS_APPROVE):
                 actions |= {"approve", "reject"}
+                if shortages:
+                    approve_blocked = "Falta stock de " + ", ".join(
+                        f"{i['material_name']} (pide {float(i['quantity']):,.2f}, hay "
+                        f"{float(i['stock_quantity']):,.2f} {i['unit']})" for i in shortages)
             else:
                 note = "Esperando aprobación de un supervisor."
         else:
@@ -170,7 +176,8 @@ class ProductionRequestPresenter(BasePresenter):
         if not actions and not note:
             note = "Solo lectura."
 
-        self.view.show_request(view_req, items, steps, actions, editable, note)
+        self.view.show_request(view_req, items, steps, actions, editable, note,
+                               show_stock=status in ("DRAFT", "SUBMITTED"), approve_blocked=approve_blocked)
 
     # ── create / edit ─────────────────────────────────────────
     def start_new(self):
@@ -204,11 +211,13 @@ class ProductionRequestPresenter(BasePresenter):
 
     def _on_material_chosen(self, material: dict) -> None:
         try:
+            material_id = int(material.get("id"))
             item = {
-                "material_id": int(material.get("id")),
+                "material_id": material_id,
                 "material_name": material.get("material_name", ""),
                 "unit": (material.get("unit") or "")[:10],
                 "quantity": 1.0,
+                "stock_quantity": ProductionRequestModel.get_material_stock(material_id),
             }
         except (TypeError, ValueError):
             self._emit_error(ErrorMessages.VALIDATION_ERROR)
@@ -301,11 +310,22 @@ class ProductionRequestPresenter(BasePresenter):
         if not request_id:
             return
         verb = "aprobar" if status == "APPROVED" else "rechazar"
+        extra = " Las cantidades se descontarán del stock de cada material." if status == "APPROVED" else ""
         if not self.view.confirm(f"{verb.capitalize()} solicitud",
-                                 f"¿Seguro que quieres {verb} la solicitud SP-{request_id}?",
+                                 f"¿Seguro que quieres {verb} la solicitud SP-{request_id}?{extra}",
                                  verb.capitalize()):
             return
-        ok, error = ProductionRequestModel.change_status(request_id, status, resolved_by=self.current_user.user_id)
+        if status == "APPROVED":
+            ok, error, shortages = ProductionRequestModel.approve_request(request_id, self.current_user.user_id)
+            if shortages:
+                detail = "; ".join(
+                    f"{s['material_name']}: pide {float(s['requested']):,.2f}, hay {float(s['stock_quantity']):,.2f} "
+                    f"{s['unit_of_measure']}" for s in shortages)
+                self._emit_error(f"No se puede aprobar SP-{request_id}, falta stock — {detail}.")
+                self._reload()
+                return
+        else:
+            ok, error = ProductionRequestModel.change_status(request_id, status, resolved_by=self.current_user.user_id)
         if ok:
             action = (AuditDefinition.PRODUCTION_REQUESTS_APPROVED if status == "APPROVED"
                       else AuditDefinition.PRODUCTION_REQUESTS_REJECTED)

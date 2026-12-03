@@ -423,11 +423,15 @@ ON CONFLICT (item_id) DO NOTHING;
 SELECT setval('production_request_items_item_id_seq', (SELECT MAX(item_id) FROM production_request_items));
 
 -- -----------------------------------------------------------------------------
--- Conciliar stock con las recepciones (idempotente; cubre bases sin el trigger)
+-- Conciliar stock (idempotente): recepciones - partidas de solicitudes aprobadas
 -- -----------------------------------------------------------------------------
 UPDATE materials m
-   SET stock_quantity = COALESCE(
-         (SELECT SUM(r.quantity_received) FROM supplier_receipts r WHERE r.material_id = m.material_id), 0);
+   SET stock_quantity =
+         COALESCE((SELECT SUM(r.quantity_received) FROM supplier_receipts r
+                    WHERE r.material_id = m.material_id), 0)
+       - COALESCE((SELECT SUM(i.quantity) FROM production_request_items i
+                     JOIN production_requests p ON p.request_id = i.request_id
+                    WHERE i.material_id = m.material_id AND p.status = 'APPROVED'), 0);
 
 -- =============================================================================
 -- FIN DEL SCRIPT

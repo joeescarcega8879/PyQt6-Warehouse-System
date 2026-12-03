@@ -120,7 +120,7 @@ class SupplierReceiptPresenter(BasePresenter):
         if remaining < 0:
             unit = receipt["unit_of_measure"]
             return (f"No se puede: el stock de «{receipt['material_name']}» quedaría en {remaining:,.2f} {unit}. "
-                    f"Stock actual: {stock:,.2f} {unit}.")
+                    f"Stock actual: {stock:,.2f} {unit} (parte ya se consumió en solicitudes aprobadas).")
         return None
 
     def _handle_save(self) -> None:

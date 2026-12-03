@@ -12,6 +12,7 @@ Connect to your PostgreSQL database and run the migration files in order:
 psql -U your_username -d inventory_production_db -f 001_create_login_attempts.sql
 psql -U your_username -d inventory_production_db -f 002_refactor_supplier_receipts.sql
 psql -U your_username -d inventory_production_db -f 003_stock_from_receipts.sql
+psql -U your_username -d inventory_production_db -f 004_stock_consumed_by_approved_requests.sql
 ```
 
 ### Using psql with .env credentials
@@ -24,6 +25,7 @@ export $(cat ../.env | grep -v '^#' | xargs)
 psql -h $DB_HOST -p $DB_PORT -U $DB_USER -d $DB_NAME -f 001_create_login_attempts.sql
 psql -h $DB_HOST -p $DB_PORT -U $DB_USER -d $DB_NAME -f 002_refactor_supplier_receipts.sql
 psql -h $DB_HOST -p $DB_PORT -U $DB_USER -d $DB_NAME -f 003_stock_from_receipts.sql
+psql -h $DB_HOST -p $DB_PORT -U $DB_USER -d $DB_NAME -f 004_stock_consumed_by_approved_requests.sql
 ```
 
 ## Migration List
@@ -33,6 +35,7 @@ psql -h $DB_HOST -p $DB_PORT -U $DB_USER -d $DB_NAME -f 003_stock_from_receipts.
 | 001 | create_login_attempts | Creates login_attempts table for rate limiting | 2026-03-06 |
 | 002 | refactor_supplier_receipts | Replaces supplier_name (text) with supplier_id FK to suppliers table | 2026-03-15 |
 | 003 | stock_from_receipts | Trigger keeps materials.stock_quantity in sync with supplier receipts; recalculates current stock | 2026-12-02 |
+| 004 | stock_consumed_by_approved_requests | Approved production requests consume stock; recalculates stock = receipts − approved items | 2026-12-02 |
 
 ## Creating New Migrations
 

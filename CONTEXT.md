@@ -523,7 +523,7 @@ Cualquier estado               ──cancelled──>  CANCELLED
 - Las reglas QSS de fuente tienen prioridad sobre `setFont()`: para tamanos especiales usar `components.mono()` / `label(role=...)` o un stylesheet en el widget.
 - Todos los presenters de modulo deben heredar `BasePresenter` y usar `_current_entity_id` para almacenar el ID de la entidad en edicion.
 - Los iconos son SVG de trazo definidos en `src/common/icons.py` (`icon(nombre, color)`, `nav_icon(nombre)`).
-- El stock de materiales lo mantiene el trigger `trg_supplier_receipts_stock`; la app no lo modifica directamente.
+- Stock de materiales = recepciones − partidas de solicitudes aprobadas. Las recepciones lo ajustan con el trigger `trg_supplier_receipts_stock`; aprobar una solicitud lo descuenta en `ProductionRequestModel.approve_request` (transaccion con `FOR UPDATE`; no aprueba si falta stock). Rechazar, cancelar o desactivar no lo modifica.
 - El tema visual se carga desde `src/assets/styles.css` via `StyleManager`. Para cambiar el tema en caliente recargar el stylesheet con `StyleManager.load_global_styles()` + `StyleManager.apply_to_app(app)`.
 
 ---

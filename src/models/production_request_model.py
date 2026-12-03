@@ -273,7 +273,7 @@ class ProductionRequestModel(BaseModel):
     def get_items(request_id: int) -> list[dict]:
         return BaseModel._fetch_all_safe(
             sql="""
-                SELECT i.item_id, i.material_id, m.material_name, i.quantity, i.unit
+                SELECT i.item_id, i.material_id, m.material_name, i.quantity, i.unit, m.stock_quantity
                 FROM production_request_items i
                 JOIN materials m ON m.material_id = i.material_id
                 WHERE i.request_id = :request_id
@@ -373,3 +373,84 @@ class ProductionRequestModel(BaseModel):
             default_return=False,
             entity_name=ProductionRequestModel.ENTITY_NAME,
         )
+
+    # ── Stock consumption on approval ─────────────────────────────────────
+
+    @staticmethod
+    def get_stock_shortages(request_id: int) -> list[dict]:
+        """Items whose requested quantity exceeds the material's current stock."""
+        return BaseModel._fetch_all_safe(
+            sql="""
+                SELECT m.material_name, m.unit_of_measure, m.stock_quantity, SUM(i.quantity) AS requested
+                FROM production_request_items i
+                JOIN materials m ON m.material_id = i.material_id
+                WHERE i.request_id = :request_id
+                GROUP BY m.material_id, m.material_name, m.unit_of_measure, m.stock_quantity
+                HAVING SUM(i.quantity) > m.stock_quantity
+                ORDER BY m.material_name
+                """,
+            params={"request_id": request_id},
+            context=f"checking stock for production request {request_id}",
+        ) or []
+
+    @staticmethod
+    def approve_request(request_id: int, approved_by: int) -> tuple[bool, str | None, list[dict]]:
+        """
+        Approve a SUBMITTED request and deduct its items from material stock,
+        atomically. Materials are locked (FOR UPDATE) so two approvals can't
+        consume the same stock. Returns (ok, error, shortages).
+        """
+        try:
+            QueryHelper.begin_transaction()
+            QueryHelper.fetch_all(
+                """
+                SELECT m.material_id FROM materials m
+                WHERE m.material_id IN (SELECT material_id FROM production_request_items WHERE request_id = :request_id)
+                FOR UPDATE
+                """,
+                {"request_id": request_id},
+            )
+            shortages = ProductionRequestModel.get_stock_shortages(request_id)
+            if shortages:
+                QueryHelper.rollback()
+                return False, None, shortages
+
+            result = QueryHelper.execute(
+                """
+                UPDATE production_requests
+                SET status = 'APPROVED', approved_by = :approved_by, approved_at = NOW()
+                WHERE request_id = :request_id AND status = 'SUBMITTED' AND is_active
+                """,
+                {"approved_by": approved_by, "request_id": request_id},
+            )
+            if result.get("rows_affected", 0) != 1:
+                raise DatabaseError(f"Request {request_id} is not in status SUBMITTED.")
+
+            QueryHelper.execute(
+                """
+                UPDATE materials m
+                SET stock_quantity = m.stock_quantity - x.qty
+                FROM (SELECT material_id, SUM(quantity) AS qty
+                      FROM production_request_items WHERE request_id = :request_id
+                      GROUP BY material_id) x
+                WHERE m.material_id = x.material_id
+                """,
+                {"request_id": request_id},
+            )
+            QueryHelper.commit()
+            return True, None, []
+        except Exception as e:
+            QueryHelper.rollback()
+            return False, ErrorMessages.log_and_mask_error(
+                error=e, context=f"approving production request {request_id}",
+                user_message=ErrorMessages.UPDATE_FAILED,
+            ), []
+
+    @staticmethod
+    def get_material_stock(material_id: int) -> float | None:
+        row = BaseModel._fetch_one_safe(
+            sql="SELECT stock_quantity FROM materials WHERE material_id = :material_id",
+            params={"material_id": material_id},
+            context=f"reading stock of material {material_id}",
+        )
+        return float(row["stock_quantity"]) if row else None

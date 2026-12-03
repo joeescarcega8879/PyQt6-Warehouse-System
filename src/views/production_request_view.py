@@ -32,6 +32,7 @@ class ProductionRequestView(QWidget):
         super().__init__()
         self._items: list[dict] = []
         self._editable = False
+        self._show_stock = True
         self._row_ids: list[int] = []
         self._build()
 
@@ -210,16 +211,24 @@ class ProductionRequestView(QWidget):
         self.btn_add_item.clicked.connect(self.add_item_requested.emit)
         items_head.addWidget(self.btn_add_item)
         card.body.addLayout(items_head)
+        self.stock_banner = ui.Banner("warning")
+        self.stock_banner.setVisible(False)
+        banner_wrap = QHBoxLayout()
+        banner_wrap.setContentsMargins(24, 0, 24, 8)
+        banner_wrap.addWidget(self.stock_banner)
+        card.body.addLayout(banner_wrap)
 
         self.items_table = QTableWidget()
-        ui.setup_table(self.items_table, ["Material", "Cantidad", "Unidad", ""], stretch_col=0,
-                       row_height=48, numeric_cols=(1,))
+        ui.setup_table(self.items_table, ["Material", "Cantidad", "Unidad", "Stock", ""], stretch_col=0,
+                       row_height=48, numeric_cols=(1, 3))
         self.items_table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         ih = self.items_table.horizontalHeader()
         ih.setSectionResizeMode(1, QHeaderView.ResizeMode.Fixed)
-        self.items_table.setColumnWidth(1, 136)
+        self.items_table.setColumnWidth(1, 124)
         ih.setSectionResizeMode(3, QHeaderView.ResizeMode.Fixed)
-        self.items_table.setColumnWidth(3, 52)
+        self.items_table.setColumnWidth(3, 86)
+        ih.setSectionResizeMode(4, QHeaderView.ResizeMode.Fixed)
+        self.items_table.setColumnWidth(4, 52)
         items_wrap = QHBoxLayout()
         items_wrap.setContentsMargins(12, 0, 12, 0)
         items_wrap.addWidget(self.items_table)
@@ -240,7 +249,7 @@ class ProductionRequestView(QWidget):
         self.btn_save = ui.button("Guardar")
         self.btn_save.setToolTip("Guardar como borrador")
         self.btn_submit = ui.button("Enviar a aprobación", "primary")
-        self.btn_approve = ui.button("Aprobar solicitud", "success", "check")
+        self.btn_approve = ui.button("Aprobar", "success", "check")
         for btn, sig in ((self.btn_cancel_req, self.cancel_requested), (self.btn_discard, self.discard_requested),
                          (self.btn_deactivate, self.deactivate_requested), (self.btn_reject, self.reject_requested),
                          (self.btn_save, self.save_requested), (self.btn_submit, self.submit_requested),
@@ -293,13 +302,23 @@ class ProductionRequestView(QWidget):
                 hl2 = QHBoxLayout(holder2)
                 hl2.setContentsMargins(0, 0, 8, 0)
                 hl2.addWidget(rm)
-                t.setCellWidget(r, 3, holder2)
+                t.setCellWidget(r, 4, holder2)
             else:
                 t.removeCellWidget(r, 1)
-                t.removeCellWidget(r, 3)
+                t.removeCellWidget(r, 4)
                 t.setItem(r, 1, ui.cell(f"{float(item['quantity']):,.3f}", mono_font=True, align_right=True))
             t.setItem(r, 2, ui.cell(item["unit"], color=theme.INK_3))
-        t.setColumnHidden(3, not self._editable)
+            stock = item.get("stock_quantity")
+            if stock is not None:
+                short = float(stock) < float(item["quantity"])
+                stock_cell = ui.cell(f"{float(stock):,.2f}", mono_font=True, align_right=True,
+                                     color=theme.DANGER if short else theme.MUTED, bold=short)
+                stock_cell.setToolTip("Stock insuficiente" if short else "Stock disponible")
+                t.setItem(r, 3, stock_cell)
+            else:
+                t.setItem(r, 3, ui.cell("—", align_right=True, color=theme.MUTED))
+        t.setColumnHidden(3, not self._show_stock)
+        t.setColumnHidden(4, not self._editable)
         self.items_title.setText(f"Partidas · {len(self._items)}")
         self.items_empty.setVisible(self._editable and not self._items)
 
@@ -366,13 +385,14 @@ class ProductionRequestView(QWidget):
         self.detail_stack.setCurrentIndex(0)
 
     def show_request(self, req: dict, items: list[dict], steps, actions: set[str], editable: bool,
-                     note: str = "") -> None:
+                     note: str = "", show_stock: bool = True, approve_blocked: str = "") -> None:
         """
         Fill the detail panel.
         actions: subset of {"save", "submit", "approve", "reject", "cancel", "deactivate", "discard", "add"}
         """
         self.detail_stack.setCurrentIndex(1)
         self._editable = editable
+        self._show_stock = show_stock
         is_new = req.get("request_id") is None
         self.d_title.setText("Nueva solicitud" if is_new else f"SP-{req['request_id']}")
         self.d_chip.set_status(req.get("status", "DRAFT"))
@@ -399,6 +419,12 @@ class ProductionRequestView(QWidget):
         self.btn_cancel_req.setVisible("cancel" in actions)
         self.btn_deactivate.setVisible("deactivate" in actions)
         self.btn_discard.setVisible("discard" in actions)
+        self.btn_approve.setEnabled(not approve_blocked)
+        self.btn_approve.setToolTip(approve_blocked or "Aprobar y descontar del stock")
+        if approve_blocked:
+            self.stock_banner.show_message(f"<b>No se puede aprobar.</b> {approve_blocked}.", "warning")
+        else:
+            self.stock_banner.setVisible(False)
         self.footer_note.setText(note)
         self.footer_note.setVisible(bool(note))
 
@@ -406,6 +432,7 @@ class ProductionRequestView(QWidget):
         """Add a material line; returns False if the material is already listed."""
         if any(i["material_id"] == item["material_id"] for i in self._items):
             return False
+        item.setdefault("stock_quantity", None)
         self._items.append(item)
         self._render_items()
         return True
