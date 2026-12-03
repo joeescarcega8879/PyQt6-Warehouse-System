@@ -25,7 +25,7 @@ class LoginPresenter:
         is_locked, unlock_time = LoginAttemptTracker.is_locked_out(username)
         if is_locked and unlock_time:
             minutes_remaining = (unlock_time - datetime.now()).seconds // 60 + 1
-            error_msg = f"{ErrorMessages.ACCOUNT_LOCKED} Try again in {minutes_remaining} minute(s)."
+            error_msg = f"{ErrorMessages.ACCOUNT_LOCKED} Podrás intentarlo de nuevo en {minutes_remaining} min."
             self.view.show_error(error_msg)
             
             ErrorMessages.log_security_event(
@@ -54,7 +54,7 @@ class LoginPresenter:
                 
                 # Show user-friendly error with remaining attempts
                 if remaining > 0:
-                    error_msg = f"{ErrorMessages.LOGIN_FAILED} {remaining} attempt(s) remaining."
+                    error_msg = f"{ErrorMessages.LOGIN_FAILED} Te quedan {remaining} intento(s) antes del bloqueo."
                 else:
                     error_msg = ErrorMessages.ACCOUNT_LOCKED
                 

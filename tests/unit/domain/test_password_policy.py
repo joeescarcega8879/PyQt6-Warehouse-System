@@ -17,7 +17,7 @@ class TestPasswordPolicyValidation:
         """Test that empty password is rejected"""
         is_valid, message = PasswordPolicy.validate("")
         assert not is_valid
-        assert "empty" in message.lower()
+        assert "vacía" in message.lower()
     
     def test_none_password_fails(self):
         """Test that None password is rejected"""
@@ -30,35 +30,35 @@ class TestPasswordPolicyValidation:
         is_valid, message = PasswordPolicy.validate(short_password)
         assert not is_valid
         assert "8" in message  # Assuming default min length is 8
-        assert "characters" in message.lower()
+        assert "caracteres" in message.lower()
     
     def test_password_missing_uppercase_fails(self):
         """Test that password without uppercase letter is rejected"""
         password = "password123!"
         is_valid, message = PasswordPolicy.validate(password)
         assert not is_valid
-        assert "uppercase" in message.lower()
+        assert "mayúscula" in message.lower()
     
     def test_password_missing_lowercase_fails(self):
         """Test that password without lowercase letter is rejected"""
         password = "PASSWORD123!"
         is_valid, message = PasswordPolicy.validate(password)
         assert not is_valid
-        assert "lowercase" in message.lower()
+        assert "minúscula" in message.lower()
     
     def test_password_missing_digit_fails(self):
         """Test that password without digit is rejected"""
         password = "Password!"
         is_valid, message = PasswordPolicy.validate(password)
         assert not is_valid
-        assert "number" in message.lower() or "digit" in message.lower()
+        assert "número" in message.lower()
     
     def test_password_missing_special_char_fails(self):
         """Test that password without special character is rejected"""
         password = "Password123"
         is_valid, message = PasswordPolicy.validate(password)
         assert not is_valid
-        assert "special" in message.lower()
+        assert "especial" in message.lower()
     
     def test_valid_password_passes(self):
         """Test that password meeting all requirements passes"""
@@ -131,17 +131,17 @@ class TestPasswordPolicyRequirementsText:
     def test_includes_minimum_length(self):
         """Test that minimum length is mentioned"""
         requirements = PasswordPolicy.get_requirements_text()
-        assert "8" in requirements or "characters" in requirements.lower()
+        assert "8" in requirements or "caracteres" in requirements.lower()
     
     def test_includes_uppercase_requirement(self):
         """Test that uppercase requirement is mentioned"""
         requirements = PasswordPolicy.get_requirements_text()
-        assert "uppercase" in requirements.lower() or "A-Z" in requirements
+        assert "mayúscula" in requirements.lower() or "A-Z" in requirements
     
     def test_includes_lowercase_requirement(self):
         """Test that lowercase requirement is mentioned"""
         requirements = PasswordPolicy.get_requirements_text()
-        assert "lowercase" in requirements.lower() or "a-z" in requirements
+        assert "minúscula" in requirements.lower() or "a-z" in requirements
     
     def test_includes_digit_requirement(self):
         """Test that digit requirement is mentioned"""
@@ -269,7 +269,7 @@ class TestPasswordPolicyWithCustomSettings:
         """Test validation with custom minimum length"""
         with patch.dict(os.environ, {"PASSWORD_MIN_LENGTH": "12"}):
             # Reimport to get new settings
-            from config.settings import SecurityConfig
+            from src.config.settings import SecurityConfig
             
             # 11 characters (below new minimum)
             password = "Password12!"

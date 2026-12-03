@@ -15,34 +15,34 @@ class ErrorMessages:
     """
     
     # Generic error messages for users
-    GENERIC_ERROR = "An error occurred. Please contact your system administrator."
-    VALIDATION_ERROR = "The data entered is not valid. Please check your input."
-    PERMISSION_DENIED = "You do not have permission to perform this action."
-    DATABASE_ERROR = "A database error occurred. Please try again later."
-    AUTHENTICATION_ERROR = "Authentication failed. Please check your credentials."
-    SESSION_EXPIRED = "Your session has expired. Please log in again."
-    NETWORK_ERROR = "A network error occurred. Please check your connection."
-    NOT_FOUND = "The requested resource was not found."
-    DUPLICATE_ERROR = "This record already exists in the system."
+    GENERIC_ERROR = "Ocurrió un error. Contacta al administrador del sistema."
+    VALIDATION_ERROR = "Los datos capturados no son válidos. Revisa la información."
+    PERMISSION_DENIED = "No tienes permiso para realizar esta acción."
+    DATABASE_ERROR = "Ocurrió un error de base de datos. Intenta de nuevo más tarde."
+    AUTHENTICATION_ERROR = "No se pudo autenticar. Revisa tus credenciales."
+    SESSION_EXPIRED = "Tu sesión expiró por inactividad. Inicia sesión de nuevo."
+    NETWORK_ERROR = "Ocurrió un error de red. Revisa tu conexión."
+    NOT_FOUND = "No se encontró el registro solicitado."
+    DUPLICATE_ERROR = "Este registro ya existe en el sistema."
     
     # Login-specific messages
-    LOGIN_FAILED = "Invalid username or password."
-    ACCOUNT_LOCKED = "Account temporarily locked due to multiple failed attempts."
-    ACCOUNT_DISABLED = "This account has been disabled. Please contact an administrator."
+    LOGIN_FAILED = "Usuario o contraseña incorrectos."
+    ACCOUNT_LOCKED = "Cuenta bloqueada temporalmente por varios intentos fallidos."
+    ACCOUNT_DISABLED = "Esta cuenta está desactivada. Contacta a un administrador."
     
     # Password-related messages
-    PASSWORD_MISMATCH = "Passwords do not match."
-    PASSWORD_WEAK = "Password does not meet security requirements."
-    PASSWORD_CHANGE_SUCCESS = "Password changed successfully."
-    PASSWORD_CHANGE_FAILED = "Failed to change password. Please try again."
+    PASSWORD_MISMATCH = "Las contraseñas no coinciden."
+    PASSWORD_WEAK = "La contraseña no cumple los requisitos de seguridad."
+    PASSWORD_CHANGE_SUCCESS = "Contraseña actualizada correctamente."
+    PASSWORD_CHANGE_FAILED = "No se pudo cambiar la contraseña. Intenta de nuevo."
     
     # Operation result messages
-    SAVE_SUCCESS = "Record saved successfully."
-    SAVE_FAILED = "Failed to save record. Please try again."
-    DELETE_SUCCESS = "Record deleted successfully."
-    DELETE_FAILED = "Failed to delete record. Please try again."
-    UPDATE_SUCCESS = "Record updated successfully."
-    UPDATE_FAILED = "Failed to update record. Please try again."
+    SAVE_SUCCESS = "Registro guardado correctamente."
+    SAVE_FAILED = "No se pudo guardar el registro. Intenta de nuevo."
+    DELETE_SUCCESS = "Registro eliminado correctamente."
+    DELETE_FAILED = "No se pudo eliminar el registro. Intenta de nuevo."
+    UPDATE_SUCCESS = "Registro actualizado correctamente."
+    UPDATE_FAILED = "No se pudo actualizar el registro. Intenta de nuevo."
     
     @staticmethod
     def log_and_mask_error(
@@ -150,4 +150,4 @@ class ErrorMessages:
         Returns:
             str: Permission denied message
         """
-        return f"You do not have permission to {action}."
+        return f"No tienes permiso para {action}."

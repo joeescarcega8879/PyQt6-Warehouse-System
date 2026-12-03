@@ -1,178 +1,292 @@
-from PyQt6 import uic
-from PyQt6.QtGui import QIcon
-from PyQt6.QtWidgets import QWidget
-from PyQt6.QtCore import pyqtSignal
+from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtWidgets import (
+    QComboBox, QDoubleSpinBox, QGridLayout, QHBoxLayout, QHeaderView, QMessageBox, QPlainTextEdit,
+    QTableWidget, QVBoxLayout, QWidget,
+)
 
-from pathlib import Path
-from src.common.format import FormatComponents
+from src.common import theme
+from src.views import components as ui
 
-_ICONS_DIR = Path(__file__).resolve().parent.parent / "assets" / "icons"
-
-def _icon(filename: str) -> QIcon:
-    """Return a QIcon from the icons directory. Safe on any OS."""
-    return QIcon(str(_ICONS_DIR / filename))
+PERIODS = [("Últimos 7 días", 7), ("Últimos 30 días", 30), ("Último año", 365), ("Todo el historial", 0)]
 
 
 class ReceiptView(QWidget):
+    """Register / edit supplier receipts next to the receipt history."""
 
+    search_changed = pyqtSignal(str)
+    supplier_filter_changed = pyqtSignal(int)   # 0 = all
+    period_changed = pyqtSignal(int)            # days, 0 = all
+    receipt_selected = pyqtSignal(int)
+    new_requested = pyqtSignal()
+    material_selected = pyqtSignal()            # open material picker
     save_requested = pyqtSignal()
-    edit_requested = pyqtSignal()
-    cancel_requested = pyqtSignal()
     delete_requested = pyqtSignal()
-    material_selected = pyqtSignal()
-    supplier_selected = pyqtSignal()
 
     def __init__(self):
-        super(ReceiptView, self).__init__()
+        super().__init__()
+        self._row_ids: list[int] = []
+        self.material_id: int | None = None
+        self._build()
 
-        # Initialize components
-        self.initialize_components()
+    # ── Layout ────────────────────────────────────────────────
+    def _build(self):
+        root = QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
+        root.addWidget(ui.PageHeader("Operación", "Recepciones de proveedor"))
 
-    
-    def initialize_components(self):
-        # Load ui path
-        ui_path = Path(__file__).resolve().parent / "ui" / "receipt_view.ui"
-        # Load ui
-        uic.loadUi(str(ui_path), self)
+        body = QHBoxLayout()
+        body.setContentsMargins(32, 24, 32, 24)
+        body.setSpacing(20)
+        body.addWidget(self._build_form(), 0)
+        body.addWidget(self._build_list(), 1)
+        root.addLayout(body, 1)
 
-        # Set button icons
-        self.btn_close.setIcon(_icon("IMG-LogOut.png"))
-        
-        # Connect signals to slots
-        self.btn_save.clicked.connect(self.save_requested.emit)
-        self.btn_update.clicked.connect(self.edit_requested.emit)
-        self.btn_cancel.clicked.connect(self.cancel_requested.emit)
-        self.btn_delete.clicked.connect(self.delete_requested.emit)
-        self.btn_close.clicked.connect(self.close)
+    def _build_form(self) -> ui.Card:
+        card = ui.Card(padding=0, spacing=0)
+        card.setFixedWidth(380)
 
-        self.btn_select_supplier.clicked.connect(self.supplier_selected.emit)
+        self.btn_new = ui.button("Nueva", size="sm", icon_name="plus")
+        self.btn_new.clicked.connect(self.new_requested.emit)
+        head = ui.section_header("Registrar recepción", self.btn_new)
+        self.form_title = head.title
+        card.body.addWidget(head)
+
+        form = QVBoxLayout()
+        form.setContentsMargins(20, 20, 20, 20)
+        form.setSpacing(16)
+
+        # Material picker
+        self.material_box = ui.InputBox("Ningún material seleccionado", leading_icon="box")
+        self.material_box.edit.setReadOnly(True)
+        self.material_box.edit.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.btn_select_material = ui.button("Elegir…")
         self.btn_select_material.clicked.connect(self.material_selected.emit)
+        picker = QHBoxLayout()
+        picker.setSpacing(8)
+        picker.addWidget(self.material_box, 1)
+        picker.addWidget(self.btn_select_material)
+        mat_col = QVBoxLayout()
+        mat_col.setSpacing(6)
+        mat_col.addWidget(ui.label("Material", "label"))
+        mat_col.addLayout(picker)
+        self.unit_hint = ui.label("Unidad del catálogo: —", "muted")
+        mat_col.addWidget(self.unit_hint)
+        form.addLayout(mat_col)
 
+        self.supplier_combo = QComboBox()
+        self.supplier_combo.setAccessibleName("Proveedor")
+        form.addLayout(ui.field("Proveedor", self.supplier_combo))
 
-    def get_receipt_form_data(self) -> dict | None:
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(14)
+        self.input_quantity = QDoubleSpinBox()
+        self.input_quantity.setDecimals(2)
+        self.input_quantity.setRange(0, 99_999_999.99)
+        self.input_quantity.setProperty("mono", True)
+        self.input_quantity.setAlignment(Qt.AlignmentFlag.AlignRight)
+        self.input_quantity.setAccessibleName("Cantidad recibida")
+        self.date_label = ui.label("Al guardar")
+        self.date_label.setMinimumHeight(38)
+        grid.addLayout(ui.field("Cantidad recibida", self.input_quantity), 0, 0)
+        grid.addLayout(ui.field("Fecha y hora", self.date_label), 0, 1)
+        grid.setColumnStretch(0, 1)
+        grid.setColumnStretch(1, 1)
+        form.addLayout(grid)
+
+        self.input_notes = QPlainTextEdit()
+        self.input_notes.setPlaceholderText("Remisión, lote, condición del material…")
+        self.input_notes.setFixedHeight(84)
+        self.input_notes.setTabChangesFocus(True)
+        form.addLayout(ui.field("Notas (opcional)", self.input_notes))
+
+        self.info = ui.Banner("info")
+        form.addWidget(self.info)
+        form.addStretch(1)
+        card.body.addLayout(form, 1)
+
+        footer, fl = ui.card_footer()
+        self.btn_delete = ui.button("Eliminar", "danger")
+        self.btn_delete.clicked.connect(self.delete_requested.emit)
+        fl.addWidget(self.btn_delete)
+        fl.addStretch(1)
+        self.btn_cancel = ui.button("Limpiar")
+        self.btn_cancel.clicked.connect(self.new_requested.emit)
+        self.btn_save = ui.button("Registrar recepción", "primary")
+        self.btn_save.clicked.connect(self.save_requested.emit)
+        fl.addWidget(self.btn_cancel)
+        fl.addWidget(self.btn_save)
+        card.body.addWidget(footer)
+        return card
+
+    def _build_list(self) -> ui.Card:
+        card = ui.Card(padding=0, spacing=0)
+        bar_w = QWidget()
+        bar_w.setObjectName("ListBar")
+        bar_w.setStyleSheet(f"QWidget#ListBar {{ border-bottom: 1px solid {theme.BORDER}; }}")
+        bar = QHBoxLayout(bar_w)
+        bar.setContentsMargins(16, 14, 16, 14)
+        bar.setSpacing(10)
+        self.search = ui.search_input("Material, proveedor o folio")
+        self.search.textChanged.connect(self.search_changed.emit)
+        bar.addWidget(self.search, 1)
+        self.supplier_filter = QComboBox()
+        self.supplier_filter.setAccessibleName("Filtrar por proveedor")
+        self.supplier_filter.setMinimumWidth(180)
+        self.supplier_filter.currentIndexChanged.connect(
+            lambda _: self.supplier_filter_changed.emit(self.supplier_filter.currentData() or 0))
+        bar.addWidget(self.supplier_filter)
+        self.period = QComboBox()
+        self.period.setAccessibleName("Periodo")
+        for text, days in PERIODS:
+            self.period.addItem(text, days)
+        self.period.setCurrentIndex(1)
+        self.period.currentIndexChanged.connect(lambda _: self.period_changed.emit(self.period.currentData()))
+        bar.addWidget(self.period)
+        card.body.addWidget(bar_w)
+
+        self.tableWidget = QTableWidget()
+        ui.setup_table(self.tableWidget, ["Folio", "Material", "Proveedor", "Cantidad", "Fecha"],
+                       stretch_col=1, numeric_cols=(3,))
+        hdr = self.tableWidget.horizontalHeader()
+        for col, width in ((0, 76), (3, 128), (4, 164)):
+            hdr.setSectionResizeMode(col, QHeaderView.ResizeMode.Fixed)
+            self.tableWidget.setColumnWidth(col, width)
+        hdr.setSectionResizeMode(2, QHeaderView.ResizeMode.Interactive)
+        self.tableWidget.setColumnWidth(2, 170)
+        self.tableWidget.itemSelectionChanged.connect(self._on_row_selected)
+        card.body.addWidget(self.tableWidget, 1)
+
+        footer, fl = ui.card_footer()
+        self.list_info = ui.label("", "muted")
+        fl.addWidget(self.list_info)
+        fl.addStretch(1)
+        card.body.addWidget(footer)
+        return card
+
+    def _on_row_selected(self):
+        rows = self.tableWidget.selectionModel().selectedRows()
+        if rows and rows[0].row() < len(self._row_ids):
+            self.receipt_selected.emit(self._row_ids[rows[0].row()])
+
+    def _set_supplier(self, supplier_id: int | None, supplier_name: str = "") -> None:
+        idx = self.supplier_combo.findData(supplier_id or 0)
+        if idx < 0 and supplier_id:
+            # supplier is inactive now: keep it selectable for this record
+            self.supplier_combo.addItem(f"{supplier_name} (inactivo)", supplier_id)
+            idx = self.supplier_combo.count() - 1
+        self.supplier_combo.setCurrentIndex(max(idx, 0))
+
+    # ── Public API used by SupplierReceiptPresenter ───────────
+    def set_supplier_options(self, suppliers: list[dict]) -> None:
+        self.supplier_combo.clear()
+        self.supplier_combo.addItem("Selecciona un proveedor", 0)
+        for s in suppliers:
+            self.supplier_combo.addItem(s["supplier_name"], s["supplier_id"])
+
+    def set_supplier_filter_options(self, suppliers: list[dict]) -> None:
+        self.supplier_filter.blockSignals(True)
+        self.supplier_filter.clear()
+        self.supplier_filter.addItem("Todos los proveedores", 0)
+        for s in suppliers:
+            self.supplier_filter.addItem(s["supplier_name"], s["supplier_id"])
+        self.supplier_filter.blockSignals(False)
+
+    def current_period(self) -> int:
+        return self.period.currentData()
+
+    def set_receipts(self, rows: list[dict], selected_id: int | None) -> None:
+        t = self.tableWidget
+        t.blockSignals(True)
+        t.clearSelection()
+        self._row_ids = [r["receipt_id"] for r in rows]
+        t.setRowCount(len(rows))
+        for i, r in enumerate(rows):
+            t.setItem(i, 0, ui.cell(f"RC-{r['receipt_id']}", mono_font=True, bold=True))
+            t.setItem(i, 1, ui.cell(r["material_name"]))
+            t.setItem(i, 2, ui.cell(r["supplier_name"] or "—", color=theme.INK_3))
+            t.setItem(i, 3, ui.cell(f"{float(r['quantity_received']):,.2f} {r['unit_of_measure']}",
+                                    mono_font=True, align_right=True))
+            t.setItem(i, 4, ui.cell(r["received_text"], mono_font=True, color=theme.MUTED))
+            t.item(i, 0).setToolTip(f"Registró: {r['created_by_name']}")
+        if selected_id in self._row_ids:
+            t.selectRow(self._row_ids.index(selected_id))
+        t.blockSignals(False)
+
+    def set_list_info(self, text: str) -> None:
+        self.list_info.setText(text)
+
+    def show_new(self, username: str, can_create: bool) -> None:
+        self.tableWidget.blockSignals(True)
+        self.tableWidget.clearSelection()
+        self.tableWidget.blockSignals(False)
+        self.form_title.setText("Registrar recepción")
+        self.btn_new.setVisible(False)
+        self.material_id = None
+        self.material_box.setText("")
+        self.unit_hint.setText("Unidad del catálogo: —")
+        self.input_quantity.setSuffix("")
+        self.input_quantity.setValue(0)
+        self.supplier_combo.setCurrentIndex(0)
+        self.input_notes.clear()
+        self.date_label.setText("Al guardar")
+        self.info.show_message(f"Se registrará a nombre de <b>{username}</b> con la fecha y hora actuales, "
+                               "y la cantidad se sumará al stock del material.", "info")
+        self.btn_save.setText("Registrar recepción")
+        self.btn_delete.setVisible(False)
+        self._set_editable(can_create)
+        self.btn_save.setVisible(can_create)
+        self.btn_cancel.setVisible(can_create)
+        if not can_create:
+            self.info.show_message("Tu rol puede consultar recepciones pero no registrarlas.", "info")
+
+    def show_receipt(self, r: dict, can_edit: bool, can_delete: bool) -> None:
+        self.form_title.setText(f"{'Editar' if can_edit else 'Recepción'} RC-{r['receipt_id']}")
+        self.btn_new.setVisible(True)
+        self.material_id = r["material_id"]
+        self.material_box.setText(r["material_name"])
+        self.unit_hint.setText(f"Unidad del catálogo: <b>{r['unit_of_measure']}</b>")
+        self.input_quantity.setSuffix(f" {r['unit_of_measure']}")
+        self.input_quantity.setValue(float(r["quantity_received"]))
+        self._set_supplier(r["supplier_id"], r["supplier_name"] or "")
+        self.input_notes.setPlainText(r["notes"] or "")
+        self.date_label.setText(r["received_text"])
+        self.info.show_message(f"Registrada por <b>{r['created_by_name']}</b>. Al guardar cambios, "
+                               "el stock del material se ajusta automáticamente.", "info")
+        self.btn_save.setText("Guardar cambios")
+        self.btn_save.setVisible(can_edit)
+        self.btn_cancel.setVisible(False)
+        self.btn_delete.setVisible(can_delete)
+        self._set_editable(can_edit)
+
+    def _set_editable(self, on: bool) -> None:
+        for w in (self.btn_select_material, self.supplier_combo, self.input_quantity):
+            w.setEnabled(on)
+        self.input_notes.setReadOnly(not on)
+
+    def set_material(self, material: dict) -> None:
+        self.material_id = int(material["id"])
+        self.material_box.setText(material.get("material_name", ""))
+        unit = material.get("unit", "")
+        self.unit_hint.setText(f"Unidad del catálogo: <b>{unit}</b>")
+        self.input_quantity.setSuffix(f" {unit}" if unit else "")
+        self.input_quantity.setFocus()
+        self.input_quantity.selectAll()
+
+    def get_form(self) -> dict:
         return {
-            "material_id": self.material_id if hasattr(self, "material_id") else None,
-            "supplier_id": self.supplier_id if hasattr(self, "supplier_id") else None,
-            "quantity": self.input_quantity.text(),
+            "material_id": self.material_id,
+            "supplier_id": self.supplier_combo.currentData() or None,
+            "quantity": self.input_quantity.value(),
             "notes": self.input_notes.toPlainText().strip(),
         }
-    
-    def get_selected_supplier_and_material_ids(self) -> dict | None:
-        current_row = self.tableWidget.currentRow()
-        if current_row < 0:
-            return None
-        
-        supplier_item = self.tableWidget.item(current_row, 0)
-        material_item = self.tableWidget.item(current_row, 1)
 
-        return {
-            "supplier_id": int(supplier_item.text()) if supplier_item else None,
-            "material_id": int(material_item.text()) if material_item else None
-        }
-    
-    def get_selected_receipt_data(self) -> dict | None:
-        current_row = self.tableWidget.currentRow()
-        if current_row < 0:
-            return None
-
-        table = self.tableWidget
-
-        def cell(col: int) -> str:
-            item = table.item(current_row, col)
-            return item.text() if item else ""
-
-        id_text = cell(0)
-        material_text = cell(1)
-        supplier_text = cell(2)
-
-        if not id_text or not material_text or not supplier_text:
-            return None
-
-        return {
-            "id":          int(id_text),
-            "material_id": int(material_text),
-            "supplier_id": int(supplier_text),
-            "quantity":    cell(4),
-            "notes":       cell(6),
-        }
-
-    def enable_create(self, enabled: bool) -> None:
-        self.btn_save.setVisible(enabled)
-        self.btn_select_material.setEnabled(enabled)
-        self.btn_select_supplier.setEnabled(enabled)
-
-    def enable_edit(self, enabled: bool) -> None:
-        self.btn_update.setVisible(enabled)
-
-    def enable_delete(self, enabled: bool) -> None:
-        self.btn_delete.setVisible(enabled)
-
-    def load_user_information(self, user_info: dict) -> None:
-        self.label_user_name.setText(f"User Name: {user_info.get('username', '')}")
-        self.label_user_role.setText(f"User Role: {user_info.get('user_role', '')}")
-
-    def display_selected_material(self, material: dict)-> None:
-
-        # Extract material details
-        self.material_id = material.get("id", "")
-        material_name = material.get("material_name", "")
-        description = material.get("description", "")
-        unit = material.get("unit", "")
-
-        # Format text to display
-        display_text = (
-            f"ID: {self.material_id} | "
-            f"Name: {material_name} | "
-            f"Description: {description} | "
-            f"Unit: {unit}"
-        )
-
-        self.label_material.setText(display_text)
-
-    def display_selected_supplier(self, supplier: dict) -> None:
-
-        # Extract supplier details
-        self.supplier_id = supplier.get("id", "")
-        supplier_name = supplier.get("supplier_name", "")
-        contact_department = supplier.get("contact_department", "")
-
-        # Format text to display
-        display_text = (
-            f"ID: {self.supplier_id} | "
-            f"Name: {supplier_name} | "
-            f"Contact: {contact_department}"
-        )
-
-        self.label_supplier.setText(display_text)
-
-    def clear_form(self) -> None:
-        """Clear all form inputs and selections."""
-        self.input_quantity.clear()
-        self.input_notes.clear()
-        self.label_material.clear()
-        self.label_supplier.clear()
-        
-        # Reset stored IDs
-        if hasattr(self, "material_id"):
-            delattr(self, "material_id")
-        if hasattr(self, "supplier_id"):
-            delattr(self, "supplier_id")
-
-    def set_form_data(self, data: dict) -> None:
-        # Store IDs
-        self.material_id = data.get("material_id")
-        self.supplier_id = data.get("supplier_id")
-
-        """Load receipt data into form for editing."""
-        self.label_material.setText(f"Material ID: {self.material_id}")
-        self.label_supplier.setText(f"Supplier ID: {self.supplier_id}")
-        
-        self.input_quantity.setText(str(data.get("quantity", "")))
-        self.input_notes.setPlainText(data.get("notes", ""))
-
-    def load_receipts(self, receipts: list) -> None:
-        """Load receipts into the table widget."""
-        headers = ["ID", "Material ID", "Supplier ID", "Supplier Name","Quantity","Receipt Date", "Notes", "Created By"]
-        FormatComponents.format_qtablewidget(self.tableWidget, headers, receipts)
-
-
+    def confirm(self, title: str, text: str, accept_label: str) -> bool:
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setWindowTitle(title)
+        box.setText(text)
+        ok = box.addButton(accept_label, QMessageBox.ButtonRole.DestructiveRole)
+        box.addButton("Cancelar", QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        return box.clickedButton() is ok

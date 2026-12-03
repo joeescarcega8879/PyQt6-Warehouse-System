@@ -67,7 +67,7 @@ def mock_query_helper(mock_database):
     Returns:
         MagicMock: Mocked QueryHelper with common methods
     """
-    with patch("database.query_helper.QueryHelper") as mock_helper:
+    with patch("src.database.query_helper.QueryHelper") as mock_helper:
         # Setup default return values
         mock_helper.fetch_one.return_value = None
         mock_helper.fetch_all.return_value = []
@@ -214,7 +214,7 @@ def mock_logger():
     Returns:
         MagicMock: Mocked logger instance
     """
-    with patch("config.logger_config.logger") as mock_log:
+    with patch("src.config.logger_config.logger") as mock_log:
         yield mock_log
 
 

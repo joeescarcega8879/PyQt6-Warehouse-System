@@ -199,3 +199,56 @@ class SupplierModel(BaseModel):
             row_mapper=SupplierModel._map_row,
             order_by=SupplierModel.NAME_COLUMN,
         )
+
+    # ── Queries used by the suppliers screen ──────────────────────────────
+
+    @staticmethod
+    def list_suppliers(search: str | None = None, active: bool | None = True) -> list[dict]:
+        """Suppliers with creator, creation date and receipt count."""
+        where = ["TRUE"]
+        params: dict = {}
+        if active is not None:
+            where.append("s.is_active = :active")
+            params["active"] = active
+        if search:
+            where.append("(s.supplier_name ILIKE :search OR s.email ILIKE :search OR s.phone ILIKE :search"
+                         " OR s.contact_department ILIKE :search)")
+            params["search"] = f"%{search.strip()}%"
+        return BaseModel._fetch_all_safe(
+            sql=f"""
+                SELECT s.supplier_id, s.supplier_name, COALESCE(s.contact_department, '') AS contact_department,
+                       COALESCE(s.phone, '') AS phone, COALESCE(s.email, '') AS email,
+                       COALESCE(s.address, '') AS address, COALESCE(s.notes, '') AS notes,
+                       s.is_active, s.created_at, COALESCE(u.username, '—') AS created_by_name,
+                       (SELECT COUNT(*) FROM supplier_receipts r WHERE r.supplier_id = s.supplier_id) AS receipt_count
+                FROM suppliers s
+                LEFT JOIN users u ON u.user_id = s.created_by
+                WHERE {' AND '.join(where)}
+                ORDER BY s.supplier_name
+                """,
+            params=params or None,
+            context="listing suppliers",
+        ) or []
+
+    @staticmethod
+    def get_counts() -> dict:
+        row = BaseModel._fetch_one_safe(
+            sql="SELECT COUNT(*) FILTER (WHERE is_active) AS active, COUNT(*) FILTER (WHERE NOT is_active) AS inactive FROM suppliers",
+            params=None, context="counting suppliers",
+        ) or {}
+        return {"active": int(row.get("active") or 0), "inactive": int(row.get("inactive") or 0)}
+
+    @staticmethod
+    def get_recent_receipts(supplier_id: int, limit: int = 4) -> list[dict]:
+        return BaseModel._fetch_all_safe(
+            sql="""
+                SELECT r.receipt_id, m.material_name, m.unit_of_measure, r.quantity_received
+                FROM supplier_receipts r
+                JOIN materials m ON m.material_id = r.material_id
+                WHERE r.supplier_id = :supplier_id
+                ORDER BY r.receipt_timestamp DESC
+                LIMIT :limit
+                """,
+            params={"supplier_id": supplier_id, "limit": limit},
+            context=f"recent receipts of supplier {supplier_id}",
+        ) or []

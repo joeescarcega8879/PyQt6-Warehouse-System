@@ -1,77 +1,81 @@
-import sys
-from pathlib import Path
-from PyQt6 import uic
 from PyQt6 import QtCore
 from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtGui import QIcon
-from PyQt6.QtWidgets import QMainWindow, QApplication, QMdiSubWindow
+from PyQt6.QtGui import QBrush, QColor
+from PyQt6.QtWidgets import QHBoxLayout, QMainWindow, QMdiArea, QWidget
 
-from src.common.style_manager import StyleManager
-
-# Base directory for assets — resolves correctly on any OS
-_ICONS_DIR = Path(__file__).resolve().parent.parent / "assets" / "icons"
-
-
-def _icon(filename: str) -> QIcon:
-    """Return a QIcon from the icons directory. Safe on any OS."""
-    return QIcon(str(_ICONS_DIR / filename))
-
-
-# Panel widths for expanded / collapsed states
-_PANEL_EXPANDED  = 240
-_PANEL_COLLAPSED = 74
+from src.common import theme
+from src.views.sidebar import Sidebar
 
 
 class MainView(QMainWindow):
+    """Application shell: dark sidebar + content area (one module at a time)."""
 
-    # Signals
+    # Navigation signals (consumed by MainPresenter)
+    form_dashboard_signal = pyqtSignal()
     form_material_signal = pyqtSignal()
-    form_line_signal     = pyqtSignal()
-    form_user_signal     = pyqtSignal()
-    form_receipt_signal  = pyqtSignal()
+    form_line_signal = pyqtSignal()
+    form_user_signal = pyqtSignal()
+    form_receipt_signal = pyqtSignal()
     form_supplier_signal = pyqtSignal()
-    form_request_signal  = pyqtSignal()
+    form_request_signal = pyqtSignal()
+    form_audit_signal = pyqtSignal()
     form_settings_signal = pyqtSignal()
+    change_password_signal = pyqtSignal()
+    logout_signal = pyqtSignal()
 
     def __init__(self):
-        super(MainView, self).__init__()
+        super().__init__()
         self.initializeComponents()
-        StyleManager.apply_global_styles(self)
 
     def initializeComponents(self) -> None:
+        self.setWindowTitle("Almacén · Sistema de inventario")
+        self.resize(1440, 900)
+        # widest module (requests) needs ~1050px next to the 248px sidebar
+        self.setMinimumSize(1320, 700)
 
-        ui_path = Path(__file__).resolve().parent / "ui" / "main_view.ui"
-        uic.loadUi(str(ui_path), self)
+        central = QWidget()
+        lay = QHBoxLayout(central)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(0)
 
-        # Icons
-        self.btn_materials.setIcon(_icon("IMG-Materials.png"))
-        self.btn_lines.setIcon(_icon("IMG-ProductionLines.png"))
-        self.btn_users.setIcon(_icon("IMG-AddUser.png"))
-        self.btn_suppliers.setIcon(_icon("IMG-Proveedor.png"))
-        self.btn_requests.setIcon(_icon("IMG-Requests.png"))
-        self.btn_receipts.setIcon(_icon("IMG-Receipts.png"))
-        self.btn_settings.setIcon(_icon("IMG-Settings.png"))
+        self.sidebar = Sidebar()
+        self.mdi_container = QMdiArea()
+        self.mdi_container.setBackground(QBrush(QColor(theme.BG)))
+        self.mdi_container.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.mdi_container.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
 
-        # Navigation signals
-        self.btn_materials.clicked.connect(self.form_material_signal.emit)
-        self.btn_users.clicked.connect(self.form_user_signal.emit)
-        self.btn_lines.clicked.connect(self.form_line_signal.emit)
-        self.btn_receipts.clicked.connect(self.form_receipt_signal.emit)
-        self.btn_suppliers.clicked.connect(self.form_supplier_signal.emit)
-        self.btn_requests.clicked.connect(self.form_request_signal.emit)
-        self.btn_settings.clicked.connect(self.form_settings_signal.emit)
-        self.btn_toggle.clicked.connect(self.toggle_dashboard)
+        lay.addWidget(self.sidebar)
+        lay.addWidget(self.mdi_container, 1)
+        self.setCentralWidget(central)
 
-        self.show()
+        self._signals = {
+            "dashboard": self.form_dashboard_signal,
+            "requests": self.form_request_signal,
+            "receipts": self.form_receipt_signal,
+            "materials": self.form_material_signal,
+            "suppliers": self.form_supplier_signal,
+            "lines": self.form_line_signal,
+            "users": self.form_user_signal,
+            "audit": self.form_audit_signal,
+        }
+        self.sidebar.navigate.connect(self._on_navigate)
+        self.sidebar.change_password_requested.connect(self.change_password_signal.emit)
+        self.sidebar.logout_requested.connect(self.logout_signal.emit)
+
+    def _on_navigate(self, key: str) -> None:
+        signal = self._signals.get(key)
+        if signal:
+            signal.emit()
+
+    def set_active_nav(self, key: str) -> None:
+        self.sidebar.set_active(key)
 
     def open_child_form(self, objectInstance, mdiSubWindow) -> None:
         """
-        Opens a child form inside the MDI container.
+        Opens a child form inside the content area, maximized and frameless.
         Closes any previously opened child forms.
         """
         self.mdi_container.closeAllSubWindows()
-
-        StyleManager.apply_global_styles(objectInstance)
 
         mdiSubWindow.setWidget(objectInstance)
         mdiSubWindow.setAttribute(QtCore.Qt.WidgetAttribute.WA_DeleteOnClose)
@@ -79,41 +83,3 @@ class MainView(QMainWindow):
 
         self.mdi_container.addSubWindow(mdiSubWindow)
         mdiSubWindow.showMaximized()
-
-    # ── Category labels ───────────────────────────────────────
-    _CATEGORY_LABELS = ["lbl_cat_produccion", "lbl_cat_almacen", "lbl_cat_administracion"]
-
-    # ── Button label map: name → expanded text ────────────────
-    _BUTTON_LABELS = {
-        "btn_requests":  "Requests",
-        "btn_lines":     "Production Lines",
-        "btn_materials": "Materials",
-        "btn_receipts":  "Receipts",
-        "btn_suppliers": "Suppliers",
-        "btn_users":     "Users",
-        "btn_settings":  "Settings",
-    }
-
-    def toggle_dashboard(self) -> None:
-        collapsing = self.panel_dashboard.width() == _PANEL_EXPANDED
-
-        if collapsing:
-            self.panel_dashboard.setFixedWidth(_PANEL_COLLAPSED)
-            self.btn_toggle.setText(">>")
-            for name in self._BUTTON_LABELS:
-                getattr(self, name).setText("")
-            for label_name in self._CATEGORY_LABELS:
-                getattr(self, label_name).setVisible(False)
-        else:
-            self.panel_dashboard.setFixedWidth(_PANEL_EXPANDED)
-            self.btn_toggle.setText("<< Collapse")
-            for name, text in self._BUTTON_LABELS.items():
-                getattr(self, name).setText(text)
-            for label_name in self._CATEGORY_LABELS:
-                getattr(self, label_name).setVisible(True)
-
-
-if __name__ == '__main__':
-    app = QApplication(sys.argv)
-    instance = MainView()
-    app.exec()

@@ -15,10 +15,20 @@ class ChangePasswordPresenter(BasePresenter):
         self.user_id = user_id
 
         self._connect_signals()
+        self.view.password_edited.connect(self._on_password_edited)
+        self._on_password_edited("")
 
     def _connect_signals(self):
         self.view.get_button_box().accepted.connect(self._change_password)
         self.view.get_button_box().rejected.connect(self.view.close)
+
+    def _on_password_edited(self, text: str) -> None:
+        self.view.set_checklist(PasswordPolicy.checklist(text))
+
+    def _emit_error(self, message: str) -> None:
+        # show the error inside the dialog (the status bar is behind it)
+        self.view.show_error(message)
+        super()._emit_error(message)
 
     def _change_password(self):
         password = self.view.get_password()

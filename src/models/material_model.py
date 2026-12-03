@@ -174,3 +174,55 @@ class MaterialModel(BaseModel):
             row_mapper=MaterialModel._map_material_row,
             order_by=MaterialModel.ID_COLUMN
         )
+
+    # ── Queries used by the materials screen ──────────────────────────────
+
+    @staticmethod
+    def list_materials(search: str | None = None, unit: str | None = None) -> list[dict]:
+        """Materials with their last receipt (supplier + date) and usage counts."""
+        where = ["TRUE"]
+        params: dict = {}
+        if unit:
+            where.append("m.unit_of_measure = :unit")
+            params["unit"] = unit
+        if search:
+            where.append("(CAST(m.material_id AS TEXT) = :exact OR m.material_name ILIKE :search"
+                         " OR m.description ILIKE :search)")
+            params["search"] = f"%{search.strip()}%"
+            params["exact"] = search.strip()
+        return MaterialModel._fetch_all_safe(
+            sql=f"""
+                SELECT m.material_id, m.material_name, COALESCE(m.description, '') AS description,
+                       m.stock_quantity, m.unit_of_measure,
+                       lr.supplier_name AS last_supplier, lr.receipt_timestamp AS last_receipt_at,
+                       (SELECT COUNT(*) FROM supplier_receipts r WHERE r.material_id = m.material_id) AS receipt_count,
+                       (SELECT COUNT(*) FROM production_request_items i WHERE i.material_id = m.material_id) AS request_item_count
+                FROM materials m
+                LEFT JOIN LATERAL (
+                    SELECT s.supplier_name, r.receipt_timestamp
+                    FROM supplier_receipts r
+                    LEFT JOIN suppliers s ON s.supplier_id = r.supplier_id
+                    WHERE r.material_id = m.material_id
+                    ORDER BY r.receipt_timestamp DESC
+                    LIMIT 1
+                ) lr ON TRUE
+                WHERE {' AND '.join(where)}
+                ORDER BY m.material_name
+                """,
+            params=params or None,
+            context="listing materials",
+        ) or []
+
+    @staticmethod
+    def get_units() -> list[str]:
+        rows = MaterialModel._fetch_all_safe(
+            sql="SELECT DISTINCT unit_of_measure FROM materials ORDER BY unit_of_measure",
+            params=None, context="listing units of measure",
+        ) or []
+        return [r["unit_of_measure"] for r in rows]
+
+    @staticmethod
+    def count_all() -> int:
+        row = MaterialModel._fetch_one_safe(sql="SELECT COUNT(*) AS n FROM materials", params=None,
+                                            context="counting materials")
+        return int(row["n"]) if row else 0

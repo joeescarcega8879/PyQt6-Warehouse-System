@@ -132,3 +132,22 @@ class ProductionLineModel(BaseModel):
             row_mapper=ProductionLineModel._map_row,
             order_by=ProductionLineModel.ID_COLUMN,
         )
+
+    # ── Queries used by the production lines screen ───────────────────────
+
+    @staticmethod
+    def list_lines() -> list[dict]:
+        """All lines with their number of active production requests."""
+        return ProductionLineModel._fetch_all_safe(
+            sql="""
+                SELECT l.line_id, l.line_name, COALESCE(l.description, '') AS description, l.is_active,
+                       COUNT(p.request_id) FILTER (WHERE p.is_active) AS request_count,
+                       COUNT(p.request_id) FILTER (WHERE p.is_active AND p.status IN ('DRAFT', 'SUBMITTED')) AS open_count
+                FROM production_lines l
+                LEFT JOIN production_requests p ON p.line_id = l.line_id
+                GROUP BY l.line_id
+                ORDER BY l.line_name
+                """,
+            params=None,
+            context="listing production lines",
+        ) or []

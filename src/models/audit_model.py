@@ -45,3 +45,77 @@ class AuditModel(BaseModel):
             context=f"inserting audit log for user {user_id}, action: {action}",
         )
         return ok, error
+
+    # ── Queries used by the audit screen ──────────────────────────────────
+
+    @staticmethod
+    def list_logs(user_id: int | None = None, entity: str | None = None, success: bool | None = None,
+                  days: int | None = 7, limit: int = 500) -> list[dict]:
+        where = ["TRUE"]
+        params: dict = {"limit": limit}
+        if user_id:
+            where.append("a.user_id = :user_id")
+            params["user_id"] = user_id
+        if entity:
+            where.append("a.entity = :entity")
+            params["entity"] = entity
+        if success is not None:
+            where.append("a.success = :success")
+            params["success"] = success
+        if days:
+            where.append("a.created_at >= NOW() - make_interval(days => :days)")
+            params["days"] = int(days)
+        return BaseModel._fetch_all_safe(
+            sql=f"""
+                SELECT a.audit_id, a.user_id, COALESCE(u.username, '#' || a.user_id) AS username,
+                       a.action, COALESCE(a.entity, '') AS entity, a.entity_id, a.success,
+                       COALESCE(a.meta::text, '') AS meta, a.created_at
+                FROM audit_log a
+                LEFT JOIN users u ON u.user_id = a.user_id
+                WHERE {' AND '.join(where)}
+                ORDER BY a.created_at DESC, a.audit_id DESC
+                LIMIT :limit
+                """,
+            params=params,
+            context="listing audit logs",
+        ) or []
+
+    @staticmethod
+    def get_entities() -> list[str]:
+        rows = BaseModel._fetch_all_safe(
+            sql="SELECT DISTINCT entity FROM audit_log WHERE entity IS NOT NULL ORDER BY entity",
+            params=None, context="listing audit entities",
+        ) or []
+        return [r["entity"] for r in rows]
+
+    @staticmethod
+    def get_users() -> list[dict]:
+        return BaseModel._fetch_all_safe(
+            sql="SELECT user_id, username FROM users ORDER BY username", params=None,
+            context="listing users for audit filter",
+        ) or []
+
+    @staticmethod
+    def get_today_summary() -> dict:
+        row = BaseModel._fetch_one_safe(
+            sql="""
+                SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE NOT success) AS failed
+                FROM audit_log WHERE created_at >= CURRENT_DATE
+                """,
+            params=None, context="audit summary for today",
+        ) or {}
+        return {"total": int(row.get("total") or 0), "failed": int(row.get("failed") or 0)}
+
+    @staticmethod
+    def get_recent_login_attempts(limit: int = 6) -> list[dict]:
+        return BaseModel._fetch_all_safe(
+            sql="""
+                SELECT la.username, la.success, la.attempt_time,
+                       (u.user_id IS NOT NULL) AS known_user, COALESCE(u.is_active, FALSE) AS user_active
+                FROM login_attempts la
+                LEFT JOIN users u ON u.username = la.username
+                ORDER BY la.attempt_time DESC
+                LIMIT :limit
+                """,
+            params={"limit": limit}, context="recent login attempts",
+        ) or []

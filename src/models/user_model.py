@@ -12,6 +12,7 @@ class AuthenticatedUser:
     user_id: int
     username: str
     user_role: str
+    full_name: str | None = None
 
 class UserModel:
     """
@@ -32,7 +33,7 @@ class UserModel:
         try:
             row = QueryHelper.fetch_one(
                 """
-                SELECT user_id, username, password_hash, user_role
+                SELECT user_id, username, password_hash, user_role, full_name
                 FROM users
                 WHERE username = :username AND is_active = TRUE
                 """,
@@ -61,6 +62,7 @@ class UserModel:
             user_id=row["user_id"],
             username=row["username"],
             user_role=row["user_role"],
+            full_name=row.get("full_name") or None,
         ), None
 
     @staticmethod
@@ -370,3 +372,38 @@ class UserModel:
                 context=f"changing password for user ID {user_id}",
                 user_message=ErrorMessages.GENERIC_ERROR
             )
+
+    # ── Queries used by the users screen ──────────────────────────────────
+
+    @staticmethod
+    def list_users(search: str | None = None, role: str | None = None) -> list[dict]:
+        where = ["TRUE"]
+        params: dict = {}
+        if role:
+            where.append("user_role = :role")
+            params["role"] = role
+        if search:
+            where.append("(username ILIKE :search OR full_name ILIKE :search)")
+            params["search"] = f"%{search.strip()}%"
+        try:
+            return QueryHelper.fetch_all(
+                f"""
+                SELECT user_id, username, COALESCE(full_name, '') AS full_name, user_role, is_active, created_at
+                FROM users
+                WHERE {' AND '.join(where)}
+                ORDER BY full_name, username
+                """,
+                params or None,
+            )
+        except Exception as e:
+            ErrorMessages.log_and_mask_error(e, "listing users")
+            return []
+
+    @staticmethod
+    def get_role_counts() -> dict[str, int]:
+        try:
+            rows = QueryHelper.fetch_all("SELECT user_role, COUNT(*) AS n FROM users GROUP BY user_role")
+        except Exception as e:
+            ErrorMessages.log_and_mask_error(e, "counting users by role")
+            return {}
+        return {r["user_role"]: int(r["n"]) for r in rows}
