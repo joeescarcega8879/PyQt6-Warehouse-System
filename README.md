@@ -17,7 +17,11 @@ Desktop mini-ERP/warehouse app built with Python + PyQt6 using an MVP architectu
 - Role-based access control (RBAC) with 5 roles: admin, supervisor, leader, operator, viewer
 - Audit trail for all critical operations
 - Materials, suppliers, production lines, supplier receipts, and production request management
-- MDI interface — each module opens as a subwindow
+- Production request workflow: draft → submitted → approved / rejected, plus cancel and deactivate
+- Material stock kept in sync with supplier receipts (database trigger)
+- Dashboard with KPIs, pending approvals and recent receipts
+- Audit trail viewer with filters and CSV export
+- Light UI in Spanish: dark sidebar navigation, IBM Plex fonts (bundled), role-aware menus
 
 ---
 
@@ -115,12 +119,13 @@ PyQt6-Warehouse-System/
 ├── src/
 │   ├── models/              # Data layer (QSqlQuery via QueryHelper)
 │   ├── presenters/          # Business logic (MVP Presenter)
-│   ├── views/               # UI layer (PyQt6 widgets)
-│   │   └── ui/              # Qt Designer .ui files
+│   ├── views/               # UI layer (PyQt6 widgets built in code)
+│   │   ├── components.py    # Shared widgets: cards, chips, inputs, switch, tables
+│   │   └── sidebar.py       # Navigation sidebar
 │   ├── domain/              # Business rules (permissions, audit, password policy)
 │   ├── common/              # Shared utilities (session, status bar, formatting)
 │   ├── database/            # DB connection + QueryHelper + migrations
-│   ├── assets/              # QSS styles + icons
+│   ├── assets/              # QSS theme (styles.css), SVG indicators, IBM Plex fonts (OFL)
 │   └── config/              # Settings (dotenv) + logger config
 ├── tests/                   # Unit tests (pytest)
 ├── docs/                    # SQL files
@@ -139,7 +144,7 @@ PyQt6-Warehouse-System/
 MVP (Model-View-Presenter):
 
 - **Model** — `src/models/`: database access only, returns `tuple[bool, str|None]` or `list[tuple]`
-- **View** — `src/views/` + `src/views/ui/`: PyQt6 widgets, passive — emits signals only
+- **View** — `src/views/`: PyQt6 widgets built in code, passive — emits signals only. Styling lives in `src/assets/styles.css`; views set dynamic properties (`variant`, `role`, `card`, `chip`) that the stylesheet selects on. Colors and labels are in `src/common/theme.py`, icons in `src/common/icons.py`.
 - **Presenter** — `src/presenters/`: business logic, connects view signals to model calls
 - **Domain** — `src/domain/`: pure policies (permissions, password rules, rate limiting)
 - **Common** — `src/common/`: shared utilities (session manager, status bar, formatting)

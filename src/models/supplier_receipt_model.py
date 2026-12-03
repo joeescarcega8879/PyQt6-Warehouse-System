@@ -246,3 +246,72 @@ class SupplierReceiptModel(BaseModel):
             context=f"searching supplier receipts by supplier name '{supplier_name}'",
         )
         return [SupplierReceiptModel._map_row(row) for row in rows]
+
+    # ── Queries used by the receipts screen ───────────────────────────────
+
+    @staticmethod
+    def list_receipts(search: str | None = None, supplier_id: int | None = None,
+                      days: int | None = None) -> list[dict]:
+        """Receipts joined with material, supplier and user names, newest first."""
+        where = ["TRUE"]
+        params: dict = {}
+        if supplier_id:
+            where.append("sr.supplier_id = :supplier_id")
+            params["supplier_id"] = supplier_id
+        if days:
+            where.append("sr.receipt_timestamp >= NOW() - make_interval(days => :days)")
+            params["days"] = int(days)
+        if search:
+            where.append(
+                "(CAST(sr.receipt_id AS TEXT) LIKE :search OR m.material_name ILIKE :search"
+                " OR s.supplier_name ILIKE :search)"
+            )
+            params["search"] = f"%{search.strip().upper().removeprefix('RC-')}%"
+        return BaseModel._fetch_all_safe(
+            sql=f"""
+                SELECT sr.receipt_id, sr.material_id, m.material_name, m.unit_of_measure,
+                       sr.supplier_id, s.supplier_name, sr.quantity_received,
+                       sr.receipt_timestamp, sr.notes,
+                       COALESCE(u.username, '—') AS created_by_name
+                FROM supplier_receipts sr
+                JOIN materials m ON m.material_id = sr.material_id
+                LEFT JOIN suppliers s ON s.supplier_id = sr.supplier_id
+                LEFT JOIN users u ON u.user_id = sr.created_by
+                WHERE {' AND '.join(where)}
+                ORDER BY sr.receipt_timestamp DESC, sr.receipt_id DESC
+                LIMIT 500
+                """,
+            params=params or None,
+            context="listing supplier receipts",
+        ) or []
+
+    @staticmethod
+    def get_suppliers(active_only: bool = True) -> list[dict]:
+        sql = "SELECT supplier_id, supplier_name, is_active FROM suppliers"
+        if active_only:
+            sql += " WHERE is_active"
+        return BaseModel._fetch_all_safe(
+            sql=sql + " ORDER BY supplier_name", params=None, context="retrieving suppliers"
+        ) or []
+
+    @staticmethod
+    def get_counts() -> dict:
+        row = BaseModel._fetch_one_safe(
+            sql="""
+                SELECT COUNT(*) AS total,
+                       COUNT(*) FILTER (WHERE receipt_timestamp >= NOW() - INTERVAL '7 days') AS last_7d
+                FROM supplier_receipts
+                """,
+            params=None,
+            context="counting supplier receipts",
+        ) or {}
+        return {"total": int(row.get("total") or 0), "last_7d": int(row.get("last_7d") or 0)}
+
+    @staticmethod
+    def get_material_stock(material_id: int) -> float | None:
+        row = BaseModel._fetch_one_safe(
+            sql="SELECT stock_quantity FROM materials WHERE material_id = :material_id",
+            params={"material_id": material_id},
+            context=f"reading stock of material {material_id}",
+        )
+        return float(row["stock_quantity"]) if row else None

@@ -55,17 +55,10 @@ PyQt6-Warehouse-System/
 │   │   ├── production_request_view.py  # Formulario de ordenes de produccion (parcial)
 │   │   ├── change_password_view.py     # Dialog de cambio de contrasena
 │   │   ├── generic_view.py      # Vista selector generica (dialog)
-│   │   └── ui/                  # Archivos .ui de Qt Designer
-│   │       ├── login_view.ui
-│   │       ├── main_view.ui
-│   │       ├── material_view.ui
-│   │       ├── user_view.ui
-│   │       ├── line_view.ui
-│   │       ├── supplier_view.ui
-│   │       ├── receipt_view.ui
-│   │       ├── production_request_view.ui
-│   │       ├── change_password.ui
-│   │       └── generic_view.ui
+│   │   ├── components.py        # Widgets compartidos (Card, StatusChip, InputBox, Switch, tablas)
+│   │   ├── sidebar.py           # Menu lateral (secciones, badge, usuario, sesion)
+│   │   ├── dashboard_view.py    # Panel principal
+│   │   └── audit_view.py        # Bitacora de auditoria
 │   │
 │   ├── domain/                  # Reglas de negocio / politicas de seguridad
 │   │   ├── roles.py                     # Enum UserRole (admin/supervisor/leader/operator/viewer)
@@ -95,12 +88,13 @@ PyQt6-Warehouse-System/
 │   │   └── migrations/
 │   │       ├── README.md
 │   │       ├── 001_create_login_attempts.sql
-│   │       └── 002_refactor_supplier_receipts.sql
+│   │       ├── 002_refactor_supplier_receipts.sql
+│   │       └── 003_stock_from_receipts.sql   # Trigger: stock = suma de recepciones
 │   │
 │   ├── assets/                  # Recursos estaticos
-│   │   ├── styles.css           # Estilos globales QSS — tema oscuro gris neutro
-│   │   └── icons/               # Iconos de la aplicacion (PNG)
-│   │                            # Pendiente: IMG-Settings.png
+│   │   ├── styles.css           # Tema QSS claro ({ICONS} se reemplaza al cargar)
+│   │   ├── fonts/               # IBM Plex Sans / Mono (licencia OFL)
+│   │   └── icons/               # SVG para indicadores de combos y checkboxes
 │   │
 │   └── config/                  # Configuracion de la aplicacion
 │       ├── settings.py          # DatabaseConfig / AppConfig / SecurityConfig (dotenv)
@@ -523,13 +517,13 @@ Cualquier estado               ──cancelled──>  CANCELLED
 
 - Los modelos retornan `tuple[bool, str | None]` para operaciones de escritura y `list[tuple]` para consultas. Los presenters deben desempaquetar correctamente.
 - El `QueryHelper` centraliza toda interaccion con QSqlQuery. No usar QSqlQuery directamente en modelos.
-- Para agregar un nuevo modulo: crear Model → Presenter → View → `.ui` → registrar en `main_application.py`.
+- Para agregar un nuevo modulo: crear Model → Presenter → View (en codigo, con `src/views/components.py`) → registrar en `main_application.py` (`_show_module`) y en `NAV_ITEMS` de `src/views/sidebar.py`.
 - El `GenericPresenter` + `EntityType` enum permite crear selectores de entidad sin duplicar codigo.
-- Los archivos `.ui` de Qt Designer se cargan en runtime via `uic.loadUi()` en las vistas. La ruta se construye con `Path(__file__).resolve().parent / "ui" / "nombre.ui"`.
+- Las vistas se construyen en codigo (ya no hay archivos `.ui`). El estilo vive en `src/assets/styles.css` y se selecciona por propiedades dinamicas (`variant`, `role`, `card`, `chip`…); tras cambiar una propiedad usar `components.set_prop()`.
+- Las reglas QSS de fuente tienen prioridad sobre `setFont()`: para tamanos especiales usar `components.mono()` / `label(role=...)` o un stylesheet en el widget.
 - Todos los presenters de modulo deben heredar `BasePresenter` y usar `_current_entity_id` para almacenar el ID de la entidad en edicion.
-- Los iconos de la aplicacion viven en `src/assets/icons/`. El helper `_icon(filename)` disponible en cada vista construye el `QIcon` con la ruta correcta.
-- Para agregar un nuevo boton al panel lateral: agregarlo en `main_view.ui` dentro de `scroll_content`, declarar su signal en `MainView`, agregarlo a `_BUTTON_LABELS` en `main_view.py` y conectarlo en `initializeComponents`.
-- Para agregar una nueva categoria al panel lateral: agregar un `QLabel` con `objectName` `lbl_cat_<nombre>` en el `.ui` y registrarlo en `_CATEGORY_LABELS` en `main_view.py`.
+- Los iconos son SVG de trazo definidos en `src/common/icons.py` (`icon(nombre, color)`, `nav_icon(nombre)`).
+- El stock de materiales lo mantiene el trigger `trg_supplier_receipts_stock`; la app no lo modifica directamente.
 - El tema visual se carga desde `src/assets/styles.css` via `StyleManager`. Para cambiar el tema en caliente recargar el stylesheet con `StyleManager.load_global_styles()` + `StyleManager.apply_to_app(app)`.
 
 ---

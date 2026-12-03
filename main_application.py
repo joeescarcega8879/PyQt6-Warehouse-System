@@ -1,6 +1,6 @@
 import sys
 from PyQt6.QtWidgets import QApplication, QMdiSubWindow, QMessageBox
-from PyQt6.QtCore import QObject, QEvent
+from PyQt6.QtCore import QObject, QEvent, QTimer
 
 from src.database.connection import connect_db, close_db
 from src.config.settings import AppConfig
@@ -14,6 +14,8 @@ from src.views.receipt_view import ReceiptView
 from src.views.supplier_view import SupplierView
 from src.views.production_request_view import ProductionRequestView
 from src.views.generic_view import GenericView
+from src.views.dashboard_view import DashboardView
+from src.views.audit_view import AuditView
 
 from src.common.style_manager import StyleManager
 from src.common.status_bar_controller import StatusBarController
@@ -30,6 +32,10 @@ from src.presenters.supplier_receipt_presenter import SupplierReceiptPresenter
 from src.presenters.supplier_presenter import SupplierPresenter
 from src.presenters.production_request_presenter import ProductionRequestPresenter
 from src.presenters.generic_presenter import GenericPresenter
+from src.presenters.dashboard_presenter import DashboardPresenter
+from src.presenters.audit_presenter import AuditPresenter
+from src.models.dashboard_model import DashboardModel
+from src.models.user_model import UserModel
 
 
 class MainApplication(QObject):
@@ -44,6 +50,8 @@ class MainApplication(QObject):
         self.app = app
         self.session_manager = None
         self.current_user = None
+        self._session_label_timer = QTimer(self)
+        self._session_label_timer.timeout.connect(self._refresh_sidebar_status)
         self._init_login()
 
     def _init_login(self):
@@ -68,6 +76,10 @@ class MainApplication(QObject):
         
         self.session_manager.start()
 
+        self._refresh_sidebar_status()
+        self._session_label_timer.start(30_000)
+        self.open_dashboard()
+
         self.main_view.show()
         self.login_view.close()
 
@@ -83,12 +95,35 @@ class MainApplication(QObject):
         
         return False  # Don't consume the event
 
+    def _refresh_sidebar_status(self):
+        """Update the session countdown and the pending-approval badge in the sidebar."""
+        if not hasattr(self, "main_view") or not self.session_manager:
+            return
+        sidebar = self.main_view.sidebar
+        sidebar.set_session_minutes(max(1, self.session_manager.get_remaining_time()))
+        try:
+            sidebar.set_pending_badge(DashboardModel.get_pending_count())
+        except Exception:
+            sidebar.set_pending_badge(0)
+
+    def logout(self):
+        """Close the session and return to the login screen."""
+        if self.session_manager:
+            self.session_manager.stop()
+        self._session_label_timer.stop()
+        self.app.removeEventFilter(self)
+        if hasattr(self, 'main_view'):
+            self.main_view.close()
+        self.current_user = None
+        self._init_login()
+
     def _handle_session_expired(self):
         """
         Handle session timeout by logging out the user.
         """
         if self.session_manager:
             self.session_manager.stop()
+        self._session_label_timer.stop()
         
         # Show expiration message
         QMessageBox.warning(
@@ -120,29 +155,51 @@ class MainApplication(QObject):
                 StatusType.WARNING
             )
 
+    def _show_module(self, key: str, view) -> None:
+        """Show a module in the content area and mark it active in the sidebar."""
+        self.main_view.set_active_nav(key)
+        self.main_view.open_child_form(view, QMdiSubWindow())
+        self._refresh_sidebar_status()
+
+    def open_dashboard(self) -> None:
+        self.dashboard_view = DashboardView()
+        self.dashboard_presenter = DashboardPresenter(
+            self.dashboard_view, main_app=self, current_user=self.current_user,
+            status_handler=self.status_bar_controller.show_message)
+        self._show_module("dashboard", self.dashboard_view)
+
+    def open_audit_form(self) -> None:
+        self.audit_view = AuditView()
+        self.audit_presenter = AuditPresenter(
+            self.audit_view, current_user=self.current_user,
+            status_handler=self.status_bar_controller.show_message)
+        self._show_module("audit", self.audit_view)
+
+    def open_own_password_form(self) -> None:
+        self.open_change_password_form(self.current_user.user_id)
+
     def open_receipt_form(self) -> None:
         self.receipt_view = ReceiptView()
         self.receipt_presenter = SupplierReceiptPresenter(self.receipt_view, main_app=self ,current_user=self.current_user, status_handler=self.status_bar_controller.show_message)
 
-        sub_window = QMdiSubWindow()
-        self.main_view.open_child_form(self.receipt_view, sub_window)
+        self._show_module("receipts", self.receipt_view)
 
     def open_material_form(self) -> None:
         self.material_view = MaterialView()
         self.material_presenter = MaterialPresenter(self.material_view, current_user=self.current_user, status_handler=self.status_bar_controller.show_message)
 
-        sub_window = QMdiSubWindow()
-        self.main_view.open_child_form(self.material_view, sub_window)
+        self._show_module("materials", self.material_view)
 
     def open_user_form(self) -> None:
         self.user_view = UserView()
         self.user_presenter = UserPresenter(self.user_view, main_app=self,  current_user=self.current_user, status_handler=self.status_bar_controller.show_message)
 
-        sub_window = QMdiSubWindow()
-        self.main_view.open_child_form(self.user_view, sub_window)
+        self._show_module("users", self.user_view)
 
     def open_change_password_form(self, user_id: int) -> None:
         change_password_view = ChangePasswordView()
+        target = UserModel.get_user_by_id(user_id)
+        change_password_view.set_username(target[0][1] if target else str(user_id))
         self.change_password_presenter = ChangePasswordPresenter(
             view=change_password_view,
             user_id=user_id,
@@ -194,25 +251,24 @@ class MainApplication(QObject):
  
         self.line_presenter = LinePresenter(self.line_view, current_user=self.current_user, status_handler=self.status_bar_controller.show_message)
 
-        sub_window = QMdiSubWindow()
-        self.main_view.open_child_form(self.line_view, sub_window)
+        self._show_module("lines", self.line_view)
         
     def open_supplier_form(self) -> None:
         self.supplier_view = SupplierView()
  
         self.supplier_presenter = SupplierPresenter(self.supplier_view, main_app=self, current_user=self.current_user, status_handler=self.status_bar_controller.show_message)
 
-        sub_window = QMdiSubWindow()
-        self.main_view.open_child_form(self.supplier_view, sub_window)
+        self._show_module("suppliers", self.supplier_view)
         
     
-    def open_request_form(self) -> None:
+    def open_request_form(self, new: bool = False) -> None:
         self.request_view = ProductionRequestView()
  
         self.request_presenter = ProductionRequestPresenter(self.request_view, main_app=self, current_user=self.current_user, status_handler=self.status_bar_controller.show_message)
 
-        sub_window = QMdiSubWindow()
-        self.main_view.open_child_form(self.request_view, sub_window)
+        self._show_module("requests", self.request_view)
+        if new:
+            self.request_presenter.start_new()
 
 def main():
     app = QApplication(sys.argv)

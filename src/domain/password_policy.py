@@ -27,35 +27,52 @@ class PasswordPolicy:
                 - error_message: Empty string if valid, otherwise describes the first requirement that failed
         """
         if not password:
-            return False, "Password cannot be empty"
+            return False, "La contraseña no puede estar vacía."
         
         # Check minimum length
         if len(password) < SecurityConfig.PASSWORD_MIN_LENGTH:
-            return False, f"Password must be at least {SecurityConfig.PASSWORD_MIN_LENGTH} characters long"
+            return False, f"La contraseña debe tener al menos {SecurityConfig.PASSWORD_MIN_LENGTH} caracteres."
         
         # Check for uppercase letter
         if SecurityConfig.PASSWORD_REQUIRE_UPPERCASE:
             if not re.search(r'[A-Z]', password):
-                return False, "Password must contain at least one uppercase letter"
+                return False, "La contraseña debe incluir al menos una letra mayúscula."
         
         # Check for lowercase letter
         if SecurityConfig.PASSWORD_REQUIRE_LOWERCASE:
             if not re.search(r'[a-z]', password):
-                return False, "Password must contain at least one lowercase letter"
+                return False, "La contraseña debe incluir al menos una letra minúscula."
         
         # Check for digit
         if SecurityConfig.PASSWORD_REQUIRE_DIGIT:
             if not re.search(r'\d', password):
-                return False, "Password must contain at least one number"
+                return False, "La contraseña debe incluir al menos un número."
         
         # Check for special character
         if SecurityConfig.PASSWORD_REQUIRE_SPECIAL:
             special_char_pattern = f"[{re.escape(SecurityConfig.SPECIAL_CHARS)}]"
             if not re.search(special_char_pattern, password):
-                return False, f"Password must contain at least one special character ({SecurityConfig.SPECIAL_CHARS})"
+                return False, f"La contraseña debe incluir al menos un carácter especial ({SecurityConfig.SPECIAL_CHARS})."
         
         return True, ""
     
+    @staticmethod
+    def checklist(password: str) -> list[tuple[str, bool]]:
+        """Each configured requirement as (short label, satisfied) — for live UI feedback."""
+        password = password or ""
+        items = [(f"Mínimo {SecurityConfig.PASSWORD_MIN_LENGTH} caracteres",
+                  len(password) >= SecurityConfig.PASSWORD_MIN_LENGTH)]
+        if SecurityConfig.PASSWORD_REQUIRE_UPPERCASE:
+            items.append(("Una mayúscula", bool(re.search(r'[A-Z]', password))))
+        if SecurityConfig.PASSWORD_REQUIRE_LOWERCASE:
+            items.append(("Una minúscula", bool(re.search(r'[a-z]', password))))
+        if SecurityConfig.PASSWORD_REQUIRE_DIGIT:
+            items.append(("Un número", bool(re.search(r'\d', password))))
+        if SecurityConfig.PASSWORD_REQUIRE_SPECIAL:
+            items.append(("Un carácter especial",
+                          bool(re.search(f"[{re.escape(SecurityConfig.SPECIAL_CHARS)}]", password))))
+        return items
+
     @staticmethod
     def get_requirements_text() -> str:
         """
@@ -64,19 +81,19 @@ class PasswordPolicy:
         Returns:
             str: Multi-line string describing all password requirements
         """
-        requirements = [f"- At least {SecurityConfig.PASSWORD_MIN_LENGTH} characters long"]
+        requirements = [f"- Al menos {SecurityConfig.PASSWORD_MIN_LENGTH} caracteres"]
         
         if SecurityConfig.PASSWORD_REQUIRE_UPPERCASE:
-            requirements.append("- At least one uppercase letter (A-Z)")
+            requirements.append("- Al menos una mayúscula (A-Z)")
         
         if SecurityConfig.PASSWORD_REQUIRE_LOWERCASE:
-            requirements.append("- At least one lowercase letter (a-z)")
+            requirements.append("- Al menos una minúscula (a-z)")
         
         if SecurityConfig.PASSWORD_REQUIRE_DIGIT:
-            requirements.append("- At least one number (0-9)")
+            requirements.append("- Al menos un número (0-9)")
         
         if SecurityConfig.PASSWORD_REQUIRE_SPECIAL:
-            requirements.append(f"- At least one special character ({SecurityConfig.SPECIAL_CHARS})")
+            requirements.append(f"- Al menos un carácter especial ({SecurityConfig.SPECIAL_CHARS})")
         
         return "\n".join(requirements)
     
