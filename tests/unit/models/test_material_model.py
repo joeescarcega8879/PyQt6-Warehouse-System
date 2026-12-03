@@ -18,7 +18,7 @@ class TestAddMaterial:
     def test_successful_material_addition(self):
         """Test successful addition of a new material."""
         # Arrange
-        with patch('models.base_model.QueryHelper.execute', 
+        with patch('src.models.base_model.QueryHelper.execute', 
                   return_value={"rows_affected": 1, "last_insert_id": 1}):
             # Act
             success, error = MaterialModel.add_material(
@@ -35,7 +35,7 @@ class TestAddMaterial:
     def test_add_material_with_all_parameters(self):
         """Test that all parameters are passed correctly to database."""
         # Arrange
-        with patch('models.base_model.QueryHelper.execute', 
+        with patch('src.models.base_model.QueryHelper.execute', 
                   return_value={"rows_affected": 1, "last_insert_id": 1}) as mock_execute:
             # Act
             MaterialModel.add_material(
@@ -55,7 +55,7 @@ class TestAddMaterial:
         """Test adding material returns the insert ID when available."""
         # NOTE: After refactoring to BaseModel, INSERT operations return insert_id
         # Arrange
-        with patch('models.base_model.QueryHelper.execute', 
+        with patch('src.models.base_model.QueryHelper.execute', 
                   return_value={"rows_affected": 1, "last_insert_id": 42}):
             # Act
             success, error = MaterialModel.add_material(
@@ -72,9 +72,9 @@ class TestAddMaterial:
     def test_add_material_database_error(self):
         """Test add material handles database errors gracefully."""
         # Arrange
-        with patch('models.base_model.QueryHelper.execute', 
+        with patch('src.models.base_model.QueryHelper.execute', 
                   side_effect=DatabaseError("Insert failed")):
-            with patch('models.base_model.ErrorMessages.log_and_mask_error', 
+            with patch('src.models.base_model.ErrorMessages.log_and_mask_error', 
                       return_value=ErrorMessages.DATABASE_ERROR):
                 # Act
                 success, error = MaterialModel.add_material(
@@ -91,9 +91,9 @@ class TestAddMaterial:
     def test_add_material_generic_exception(self):
         """Test add material handles generic exceptions gracefully."""
         # Arrange
-        with patch('models.base_model.QueryHelper.execute', 
+        with patch('src.models.base_model.QueryHelper.execute', 
                   side_effect=Exception("Unexpected error")):
-            with patch('models.base_model.ErrorMessages.log_and_mask_error', 
+            with patch('src.models.base_model.ErrorMessages.log_and_mask_error', 
                       return_value=ErrorMessages.GENERIC_ERROR):
                 # Act
                 success, error = MaterialModel.add_material(
@@ -110,7 +110,7 @@ class TestAddMaterial:
     def test_add_material_with_unicode_characters(self):
         """Test adding material with unicode characters."""
         # Arrange
-        with patch('models.base_model.QueryHelper.execute', 
+        with patch('src.models.base_model.QueryHelper.execute', 
                   return_value={"rows_affected": 1}):
             # Act
             success, error = MaterialModel.add_material(
@@ -127,7 +127,7 @@ class TestAddMaterial:
     def test_add_material_with_special_characters(self):
         """Test adding material with special characters in name."""
         # Arrange
-        with patch('models.base_model.QueryHelper.execute', 
+        with patch('src.models.base_model.QueryHelper.execute', 
                   return_value={"rows_affected": 1}):
             # Act
             success, error = MaterialModel.add_material(
@@ -148,7 +148,7 @@ class TestUpdateMaterial:
     def test_successful_material_update(self):
         """Test successful update of an existing material."""
         # Arrange
-        with patch('models.base_model.QueryHelper.execute', 
+        with patch('src.models.base_model.QueryHelper.execute', 
                   return_value={"rows_affected": 1}):
             # Act
             success, error = MaterialModel.update_material(
@@ -166,7 +166,7 @@ class TestUpdateMaterial:
     def test_update_material_with_all_parameters(self):
         """Test that all parameters are passed correctly to database."""
         # Arrange
-        with patch('models.base_model.QueryHelper.execute', 
+        with patch('src.models.base_model.QueryHelper.execute', 
                   return_value={"rows_affected": 1}) as mock_execute:
             # Act
             MaterialModel.update_material(
@@ -187,7 +187,7 @@ class TestUpdateMaterial:
     def test_update_material_not_found(self):
         """Test updating non-existent material returns NOT_FOUND error."""
         # Arrange
-        with patch('models.base_model.QueryHelper.execute', 
+        with patch('src.models.base_model.QueryHelper.execute', 
                   return_value={"rows_affected": 0}):
             # Act
             success, error = MaterialModel.update_material(
@@ -205,9 +205,9 @@ class TestUpdateMaterial:
     def test_update_material_database_error(self):
         """Test update material handles database errors gracefully."""
         # Arrange
-        with patch('models.base_model.QueryHelper.execute', 
+        with patch('src.models.base_model.QueryHelper.execute', 
                   side_effect=DatabaseError("Update failed")):
-            with patch('models.base_model.ErrorMessages.log_and_mask_error', 
+            with patch('src.models.base_model.ErrorMessages.log_and_mask_error', 
                       return_value=ErrorMessages.DATABASE_ERROR):
                 # Act
                 success, error = MaterialModel.update_material(
@@ -225,9 +225,9 @@ class TestUpdateMaterial:
     def test_update_material_generic_exception(self):
         """Test update material handles generic exceptions gracefully."""
         # Arrange
-        with patch('models.base_model.QueryHelper.execute', 
+        with patch('src.models.base_model.QueryHelper.execute', 
                   side_effect=Exception("Unexpected error")):
-            with patch('models.base_model.ErrorMessages.log_and_mask_error', 
+            with patch('src.models.base_model.ErrorMessages.log_and_mask_error', 
                       return_value=ErrorMessages.GENERIC_ERROR):
                 # Act
                 success, error = MaterialModel.update_material(
@@ -249,7 +249,7 @@ class TestDeleteMaterial:
     def test_successful_material_deletion(self):
         """Test successful deletion of a material."""
         # Arrange
-        with patch('models.base_model.QueryHelper.execute', 
+        with patch('src.models.base_model.QueryHelper.execute', 
                   return_value={"rows_affected": 1}):
             # Act
             success, error = MaterialModel.delete_material(material_id=1)
@@ -262,7 +262,7 @@ class TestDeleteMaterial:
     def test_delete_material_passes_id(self):
         """Test that material_id is passed correctly to database."""
         # Arrange
-        with patch('models.base_model.QueryHelper.execute', 
+        with patch('src.models.base_model.QueryHelper.execute', 
                   return_value={"rows_affected": 1}) as mock_execute:
             # Act
             MaterialModel.delete_material(material_id=42)
@@ -275,7 +275,7 @@ class TestDeleteMaterial:
     def test_delete_material_not_found(self):
         """Test deleting non-existent material returns NOT_FOUND error."""
         # Arrange
-        with patch('models.base_model.QueryHelper.execute', 
+        with patch('src.models.base_model.QueryHelper.execute', 
                   return_value={"rows_affected": 0}):
             # Act
             success, error = MaterialModel.delete_material(material_id=999)
@@ -288,9 +288,9 @@ class TestDeleteMaterial:
     def test_delete_material_database_error(self):
         """Test delete material handles database errors gracefully."""
         # Arrange
-        with patch('models.base_model.QueryHelper.execute', 
+        with patch('src.models.base_model.QueryHelper.execute', 
                   side_effect=DatabaseError("Delete failed")):
-            with patch('models.base_model.ErrorMessages.log_and_mask_error', 
+            with patch('src.models.base_model.ErrorMessages.log_and_mask_error', 
                       return_value=ErrorMessages.DATABASE_ERROR):
                 # Act
                 success, error = MaterialModel.delete_material(material_id=1)
@@ -303,9 +303,9 @@ class TestDeleteMaterial:
     def test_delete_material_generic_exception(self):
         """Test delete material handles generic exceptions gracefully."""
         # Arrange
-        with patch('models.base_model.QueryHelper.execute', 
+        with patch('src.models.base_model.QueryHelper.execute', 
                   side_effect=Exception("Unexpected error")):
-            with patch('models.base_model.ErrorMessages.log_and_mask_error', 
+            with patch('src.models.base_model.ErrorMessages.log_and_mask_error', 
                       return_value=ErrorMessages.GENERIC_ERROR):
                 # Act
                 success, error = MaterialModel.delete_material(material_id=1)
@@ -327,7 +327,7 @@ class TestGetAllMaterials:
             {"material_id": 2, "material_name": "Wood", "description": "Natural material", "unit_of_measure": "m³"}
         ]
         
-        with patch('models.base_model.QueryHelper.fetch_all', return_value=mock_rows):
+        with patch('src.models.base_model.QueryHelper.fetch_all', return_value=mock_rows):
             # Act
             result = MaterialModel.get_all_materials()
             
@@ -340,7 +340,7 @@ class TestGetAllMaterials:
     def test_get_all_materials_empty_result(self):
         """Test get all materials when no materials exist."""
         # Arrange
-        with patch('models.base_model.QueryHelper.fetch_all', return_value=[]):
+        with patch('src.models.base_model.QueryHelper.fetch_all', return_value=[]):
             # Act
             result = MaterialModel.get_all_materials()
             
@@ -351,7 +351,7 @@ class TestGetAllMaterials:
     def test_get_all_materials_ordered_by_id(self):
         """Test that results are ordered by material_id ASC."""
         # Arrange
-        with patch('models.base_model.QueryHelper.fetch_all', return_value=[]) as mock_fetch:
+        with patch('src.models.base_model.QueryHelper.fetch_all', return_value=[]) as mock_fetch:
             # Act
             MaterialModel.get_all_materials()
             
@@ -363,9 +363,9 @@ class TestGetAllMaterials:
     def test_get_all_materials_database_error(self):
         """Test get all materials handles database errors gracefully."""
         # Arrange
-        with patch('models.base_model.QueryHelper.fetch_all', 
+        with patch('src.models.base_model.QueryHelper.fetch_all', 
                   side_effect=DatabaseError("Query failed")):
-            with patch('models.base_model.ErrorMessages.log_and_mask_error', 
+            with patch('src.models.base_model.ErrorMessages.log_and_mask_error', 
                       return_value=ErrorMessages.DATABASE_ERROR):
                 # Act
                 result = MaterialModel.get_all_materials()
@@ -377,9 +377,9 @@ class TestGetAllMaterials:
     def test_get_all_materials_generic_exception(self):
         """Test get all materials handles generic exceptions gracefully."""
         # Arrange
-        with patch('models.base_model.QueryHelper.fetch_all', 
+        with patch('src.models.base_model.QueryHelper.fetch_all', 
                   side_effect=Exception("Unexpected error")):
-            with patch('models.base_model.ErrorMessages.log_and_mask_error', 
+            with patch('src.models.base_model.ErrorMessages.log_and_mask_error', 
                       return_value=ErrorMessages.GENERIC_ERROR):
                 # Act
                 result = MaterialModel.get_all_materials()
@@ -395,7 +395,7 @@ class TestGetAllMaterials:
             {"material_id": 1, "material_name": "Steel", "description": "Strong metal", "unit_of_measure": "kg"}
         ]
         
-        with patch('models.base_model.QueryHelper.fetch_all', return_value=mock_rows):
+        with patch('src.models.base_model.QueryHelper.fetch_all', return_value=mock_rows):
             # Act
             result = MaterialModel.get_all_materials()
             
@@ -415,7 +415,7 @@ class TestSearchById:
             {"material_id": 42, "material_name": "Steel", "description": "Strong metal", "unit_of_measure": "kg"}
         ]
         
-        with patch('models.base_model.QueryHelper.fetch_all', return_value=mock_rows):
+        with patch('src.models.base_model.QueryHelper.fetch_all', return_value=mock_rows):
             # Act
             result = MaterialModel.search_by_id(42)
             
@@ -427,7 +427,7 @@ class TestSearchById:
     def test_search_by_id_passes_parameter(self):
         """Test that material_id is passed correctly to query."""
         # Arrange
-        with patch('models.base_model.QueryHelper.fetch_all', return_value=[]) as mock_fetch:
+        with patch('src.models.base_model.QueryHelper.fetch_all', return_value=[]) as mock_fetch:
             # Act
             MaterialModel.search_by_id(123)
             
@@ -439,7 +439,7 @@ class TestSearchById:
     def test_search_by_id_not_found(self):
         """Test searching for non-existent material returns empty list."""
         # Arrange
-        with patch('models.base_model.QueryHelper.fetch_all', return_value=[]):
+        with patch('src.models.base_model.QueryHelper.fetch_all', return_value=[]):
             # Act
             result = MaterialModel.search_by_id(999)
             
@@ -450,7 +450,7 @@ class TestSearchById:
     def test_search_by_id_ordered_by_id(self):
         """Test that results are ordered by material_id."""
         # Arrange
-        with patch('models.base_model.QueryHelper.fetch_all', return_value=[]) as mock_fetch:
+        with patch('src.models.base_model.QueryHelper.fetch_all', return_value=[]) as mock_fetch:
             # Act
             MaterialModel.search_by_id(1)
             
@@ -462,9 +462,9 @@ class TestSearchById:
     def test_search_by_id_database_error(self):
         """Test search by ID handles database errors gracefully."""
         # Arrange
-        with patch('models.base_model.QueryHelper.fetch_all', 
+        with patch('src.models.base_model.QueryHelper.fetch_all', 
                   side_effect=DatabaseError("Query failed")):
-            with patch('models.base_model.ErrorMessages.log_and_mask_error', 
+            with patch('src.models.base_model.ErrorMessages.log_and_mask_error', 
                       return_value=ErrorMessages.DATABASE_ERROR):
                 # Act
                 result = MaterialModel.search_by_id(1)
@@ -476,9 +476,9 @@ class TestSearchById:
     def test_search_by_id_generic_exception(self):
         """Test search by ID handles generic exceptions gracefully."""
         # Arrange
-        with patch('models.base_model.QueryHelper.fetch_all', 
+        with patch('src.models.base_model.QueryHelper.fetch_all', 
                   side_effect=Exception("Unexpected error")):
-            with patch('models.base_model.ErrorMessages.log_and_mask_error', 
+            with patch('src.models.base_model.ErrorMessages.log_and_mask_error', 
                       return_value=ErrorMessages.GENERIC_ERROR):
                 # Act
                 result = MaterialModel.search_by_id(1)
@@ -498,7 +498,7 @@ class TestSearchByName:
             {"material_id": 1, "material_name": "Steel", "description": "Strong metal", "unit_of_measure": "kg"}
         ]
         
-        with patch('models.base_model.QueryHelper.fetch_all', return_value=mock_rows):
+        with patch('src.models.base_model.QueryHelper.fetch_all', return_value=mock_rows):
             # Act
             result = MaterialModel.search_by_name("Steel")
             
@@ -510,7 +510,7 @@ class TestSearchByName:
     def test_search_by_name_partial_match(self):
         """Test that name search uses wildcards for partial matching."""
         # Arrange
-        with patch('models.base_model.QueryHelper.fetch_all', return_value=[]) as mock_fetch:
+        with patch('src.models.base_model.QueryHelper.fetch_all', return_value=[]) as mock_fetch:
             # Act
             MaterialModel.search_by_name("Steel")
             
@@ -522,7 +522,7 @@ class TestSearchByName:
     def test_search_by_name_case_insensitive(self):
         """Test that name search is case-insensitive (ILIKE)."""
         # Arrange
-        with patch('models.base_model.QueryHelper.fetch_all', return_value=[]) as mock_fetch:
+        with patch('src.models.base_model.QueryHelper.fetch_all', return_value=[]) as mock_fetch:
             # Act
             MaterialModel.search_by_name("steel")
             
@@ -539,7 +539,7 @@ class TestSearchByName:
             {"material_id": 2, "material_name": "Steel B", "description": "Type B", "unit_of_measure": "kg"}
         ]
         
-        with patch('models.base_model.QueryHelper.fetch_all', return_value=mock_rows):
+        with patch('src.models.base_model.QueryHelper.fetch_all', return_value=mock_rows):
             # Act
             result = MaterialModel.search_by_name("Steel")
             
@@ -552,7 +552,7 @@ class TestSearchByName:
     def test_search_by_name_not_found(self):
         """Test searching for non-existent material returns empty list."""
         # Arrange
-        with patch('models.base_model.QueryHelper.fetch_all', return_value=[]):
+        with patch('src.models.base_model.QueryHelper.fetch_all', return_value=[]):
             # Act
             result = MaterialModel.search_by_name("Nonexistent")
             
@@ -563,7 +563,7 @@ class TestSearchByName:
     def test_search_by_name_ordered_by_id(self):
         """Test that results are ordered by material_id."""
         # Arrange
-        with patch('models.base_model.QueryHelper.fetch_all', return_value=[]) as mock_fetch:
+        with patch('src.models.base_model.QueryHelper.fetch_all', return_value=[]) as mock_fetch:
             # Act
             MaterialModel.search_by_name("Steel")
             
@@ -575,9 +575,9 @@ class TestSearchByName:
     def test_search_by_name_database_error(self):
         """Test search by name handles database errors gracefully."""
         # Arrange
-        with patch('models.base_model.QueryHelper.fetch_all', 
+        with patch('src.models.base_model.QueryHelper.fetch_all', 
                   side_effect=DatabaseError("Query failed")):
-            with patch('models.base_model.ErrorMessages.log_and_mask_error', 
+            with patch('src.models.base_model.ErrorMessages.log_and_mask_error', 
                       return_value=ErrorMessages.DATABASE_ERROR):
                 # Act
                 result = MaterialModel.search_by_name("Steel")
@@ -589,9 +589,9 @@ class TestSearchByName:
     def test_search_by_name_generic_exception(self):
         """Test search by name handles generic exceptions gracefully."""
         # Arrange
-        with patch('models.base_model.QueryHelper.fetch_all', 
+        with patch('src.models.base_model.QueryHelper.fetch_all', 
                   side_effect=Exception("Unexpected error")):
-            with patch('models.base_model.ErrorMessages.log_and_mask_error', 
+            with patch('src.models.base_model.ErrorMessages.log_and_mask_error', 
                       return_value=ErrorMessages.GENERIC_ERROR):
                 # Act
                 result = MaterialModel.search_by_name("Steel")
@@ -607,7 +607,7 @@ class TestSearchByName:
             {"material_id": 1, "material_name": "Acero Inoxidable", "description": "Acero", "unit_of_measure": "kg"}
         ]
         
-        with patch('models.base_model.QueryHelper.fetch_all', return_value=mock_rows):
+        with patch('src.models.base_model.QueryHelper.fetch_all', return_value=mock_rows):
             # Act
             result = MaterialModel.search_by_name("Acero")
             
@@ -619,7 +619,7 @@ class TestSearchByName:
     def test_search_by_name_with_special_characters(self):
         """Test searching handles SQL wildcards and special characters."""
         # Arrange
-        with patch('models.base_model.QueryHelper.fetch_all', return_value=[]) as mock_fetch:
+        with patch('src.models.base_model.QueryHelper.fetch_all', return_value=[]) as mock_fetch:
             # Act
             MaterialModel.search_by_name("Steel%")
             
@@ -636,7 +636,7 @@ class TestMaterialModelEdgeCases:
     def test_add_material_with_empty_description(self):
         """Test adding material with empty description."""
         # Arrange
-        with patch('models.base_model.QueryHelper.execute', 
+        with patch('src.models.base_model.QueryHelper.execute', 
                   return_value={"rows_affected": 1}):
             # Act
             success, error = MaterialModel.add_material(
@@ -655,7 +655,7 @@ class TestMaterialModelEdgeCases:
         # Arrange
         long_description = "A" * 1000
         
-        with patch('models.base_model.QueryHelper.execute', 
+        with patch('src.models.base_model.QueryHelper.execute', 
                   return_value={"rows_affected": 1}) as mock_execute:
             # Act
             success, error = MaterialModel.update_material(
@@ -676,7 +676,7 @@ class TestMaterialModelEdgeCases:
         # Arrange
         mock_rows = []
         
-        with patch('models.base_model.QueryHelper.fetch_all', return_value=mock_rows):
+        with patch('src.models.base_model.QueryHelper.fetch_all', return_value=mock_rows):
             # Act
             result = MaterialModel.search_by_name("")
             
@@ -693,7 +693,7 @@ class TestMaterialModelEdgeCases:
             for i in range(1000)
         ]
         
-        with patch('models.base_model.QueryHelper.fetch_all', return_value=mock_rows):
+        with patch('src.models.base_model.QueryHelper.fetch_all', return_value=mock_rows):
             # Act
             result = MaterialModel.get_all_materials()
             

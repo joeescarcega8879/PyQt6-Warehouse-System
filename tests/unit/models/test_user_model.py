@@ -28,7 +28,7 @@ class TestAuthenticateUser:
             "user_role": "admin"
         }
         
-        with patch('models.user_model.QueryHelper.fetch_one', return_value=mock_row):
+        with patch('src.models.user_model.QueryHelper.fetch_one', return_value=mock_row):
             # Act
             user, error = UserModel.authenticate_user("john_doe", password)
             
@@ -44,7 +44,7 @@ class TestAuthenticateUser:
     def test_authentication_user_not_found(self):
         """Test authentication fails when user does not exist."""
         # Arrange
-        with patch('models.user_model.QueryHelper.fetch_one', return_value=None):
+        with patch('src.models.user_model.QueryHelper.fetch_one', return_value=None):
             # Act
             user, error = UserModel.authenticate_user("nonexistent", "password")
             
@@ -66,7 +66,7 @@ class TestAuthenticateUser:
             "user_role": "admin"
         }
         
-        with patch('models.user_model.QueryHelper.fetch_one', return_value=mock_row):
+        with patch('src.models.user_model.QueryHelper.fetch_one', return_value=mock_row):
             # Act
             user, error = UserModel.authenticate_user("john_doe", "WrongPassword123!")
             
@@ -88,7 +88,7 @@ class TestAuthenticateUser:
             "user_role": "admin"
         }
         
-        with patch('models.user_model.QueryHelper.fetch_one', return_value=mock_row):
+        with patch('src.models.user_model.QueryHelper.fetch_one', return_value=mock_row):
             # Act
             user, error = UserModel.authenticate_user("john_doe", password)
             
@@ -101,8 +101,8 @@ class TestAuthenticateUser:
     def test_authentication_database_error(self):
         """Test authentication handles database errors gracefully."""
         # Arrange
-        with patch('models.user_model.QueryHelper.fetch_one', side_effect=DatabaseError("Connection failed")):
-            with patch('models.user_model.ErrorMessages.log_and_mask_error', 
+        with patch('src.models.user_model.QueryHelper.fetch_one', side_effect=DatabaseError("Connection failed")):
+            with patch('src.models.user_model.ErrorMessages.log_and_mask_error', 
                       return_value=ErrorMessages.AUTHENTICATION_ERROR):
                 # Act
                 user, error = UserModel.authenticate_user("john_doe", "password")
@@ -116,8 +116,8 @@ class TestAuthenticateUser:
     def test_authentication_generic_exception(self):
         """Test authentication handles unexpected exceptions."""
         # Arrange
-        with patch('models.user_model.QueryHelper.fetch_one', side_effect=Exception("Unexpected error")):
-            with patch('models.user_model.ErrorMessages.log_and_mask_error', 
+        with patch('src.models.user_model.QueryHelper.fetch_one', side_effect=Exception("Unexpected error")):
+            with patch('src.models.user_model.ErrorMessages.log_and_mask_error', 
                       return_value=ErrorMessages.AUTHENTICATION_ERROR):
                 # Act
                 user, error = UserModel.authenticate_user("john_doe", "password")
@@ -131,7 +131,7 @@ class TestAuthenticateUser:
     def test_authentication_inactive_user_not_returned(self):
         """Test that SQL query checks for is_active = TRUE."""
         # Arrange
-        with patch('models.user_model.QueryHelper.fetch_one', return_value=None) as mock_fetch:
+        with patch('src.models.user_model.QueryHelper.fetch_one', return_value=None) as mock_fetch:
             # Act
             UserModel.authenticate_user("inactive_user", "password")
             
@@ -148,10 +148,10 @@ class TestCreateUser:
     def test_successful_user_creation(self):
         """Test successful creation of a new user."""
         # Arrange
-        with patch('models.user_model.QueryHelper.fetch_one', return_value=None):
-            with patch('models.user_model.QueryHelper.execute', return_value={"success": True}):
-                with patch('models.user_model.QueryHelper.begin_transaction'):
-                    with patch('models.user_model.QueryHelper.commit'):
+        with patch('src.models.user_model.QueryHelper.fetch_one', return_value=None):
+            with patch('src.models.user_model.QueryHelper.execute', return_value={"success": True}):
+                with patch('src.models.user_model.QueryHelper.begin_transaction'):
+                    with patch('src.models.user_model.QueryHelper.commit'):
                         # Act
                         success, error = UserModel.create_user(
                             username="new_user",
@@ -168,10 +168,10 @@ class TestCreateUser:
     def test_create_user_with_custom_is_active(self):
         """Test creating user with custom is_active flag."""
         # Arrange
-        with patch('models.user_model.QueryHelper.fetch_one', return_value=None):
-            with patch('models.user_model.QueryHelper.execute', return_value={"success": True}) as mock_execute:
-                with patch('models.user_model.QueryHelper.begin_transaction'):
-                    with patch('models.user_model.QueryHelper.commit'):
+        with patch('src.models.user_model.QueryHelper.fetch_one', return_value=None):
+            with patch('src.models.user_model.QueryHelper.execute', return_value={"success": True}) as mock_execute:
+                with patch('src.models.user_model.QueryHelper.begin_transaction'):
+                    with patch('src.models.user_model.QueryHelper.commit'):
                         # Act
                         success, error = UserModel.create_user(
                             username="new_user",
@@ -190,7 +190,7 @@ class TestCreateUser:
     def test_create_user_duplicate_username(self):
         """Test creating user with duplicate username fails."""
         # Arrange - simulate existing user
-        with patch('models.user_model.QueryHelper.fetch_one', return_value={"username": "existing_user"}):
+        with patch('src.models.user_model.QueryHelper.fetch_one', return_value={"username": "existing_user"}):
             # Act
             success, error = UserModel.create_user(
                 username="existing_user",
@@ -284,10 +284,10 @@ class TestCreateUser:
         # Arrange
         plain_password = "Password123!"
         
-        with patch('models.user_model.QueryHelper.fetch_one', return_value=None):
-            with patch('models.user_model.QueryHelper.execute') as mock_execute:
-                with patch('models.user_model.QueryHelper.begin_transaction'):
-                    with patch('models.user_model.QueryHelper.commit'):
+        with patch('src.models.user_model.QueryHelper.fetch_one', return_value=None):
+            with patch('src.models.user_model.QueryHelper.execute') as mock_execute:
+                with patch('src.models.user_model.QueryHelper.begin_transaction'):
+                    with patch('src.models.user_model.QueryHelper.commit'):
                         # Act
                         UserModel.create_user(
                             username="new_user",
@@ -311,11 +311,11 @@ class TestCreateUser:
     def test_create_user_database_error_with_rollback(self):
         """Test that database errors trigger rollback."""
         # Arrange
-        with patch('models.user_model.QueryHelper.fetch_one', return_value=None):
-            with patch('models.user_model.QueryHelper.execute', side_effect=DatabaseError("Insert failed")):
-                with patch('models.user_model.QueryHelper.begin_transaction'):
-                    with patch('models.user_model.QueryHelper.rollback') as mock_rollback:
-                        with patch('models.user_model.ErrorMessages.log_and_mask_error', 
+        with patch('src.models.user_model.QueryHelper.fetch_one', return_value=None):
+            with patch('src.models.user_model.QueryHelper.execute', side_effect=DatabaseError("Insert failed")):
+                with patch('src.models.user_model.QueryHelper.begin_transaction'):
+                    with patch('src.models.user_model.QueryHelper.rollback') as mock_rollback:
+                        with patch('src.models.user_model.ErrorMessages.log_and_mask_error', 
                                   return_value=ErrorMessages.DATABASE_ERROR):
                             # Act
                             success, error = UserModel.create_user(
@@ -334,11 +334,11 @@ class TestCreateUser:
     def test_create_user_generic_exception_with_rollback(self):
         """Test that generic exceptions trigger rollback."""
         # Arrange
-        with patch('models.user_model.QueryHelper.fetch_one', return_value=None):
-            with patch('models.user_model.QueryHelper.execute', side_effect=Exception("Unexpected error")):
-                with patch('models.user_model.QueryHelper.begin_transaction'):
-                    with patch('models.user_model.QueryHelper.rollback') as mock_rollback:
-                        with patch('models.user_model.ErrorMessages.log_and_mask_error', 
+        with patch('src.models.user_model.QueryHelper.fetch_one', return_value=None):
+            with patch('src.models.user_model.QueryHelper.execute', side_effect=Exception("Unexpected error")):
+                with patch('src.models.user_model.QueryHelper.begin_transaction'):
+                    with patch('src.models.user_model.QueryHelper.rollback') as mock_rollback:
+                        with patch('src.models.user_model.ErrorMessages.log_and_mask_error', 
                                   return_value=ErrorMessages.GENERIC_ERROR):
                             # Act
                             success, error = UserModel.create_user(
@@ -361,7 +361,7 @@ class TestUpdateUserInfo:
     def test_successful_user_update(self):
         """Test successful update of user information."""
         # Arrange
-        with patch('models.user_model.QueryHelper.execute', 
+        with patch('src.models.user_model.QueryHelper.execute', 
                   return_value={"rows_affected": 1}):
             # Act
             success, error = UserModel.update_user_info(
@@ -380,7 +380,7 @@ class TestUpdateUserInfo:
     def test_update_user_not_found(self):
         """Test updating non-existent user returns NOT_FOUND error."""
         # Arrange
-        with patch('models.user_model.QueryHelper.execute', 
+        with patch('src.models.user_model.QueryHelper.execute', 
                   return_value={"rows_affected": 0}):
             # Act
             success, error = UserModel.update_user_info(
@@ -399,9 +399,9 @@ class TestUpdateUserInfo:
     def test_update_user_database_error(self):
         """Test update handles database errors gracefully."""
         # Arrange
-        with patch('models.user_model.QueryHelper.execute', 
+        with patch('src.models.user_model.QueryHelper.execute', 
                   side_effect=DatabaseError("Update failed")):
-            with patch('models.user_model.ErrorMessages.log_and_mask_error', 
+            with patch('src.models.user_model.ErrorMessages.log_and_mask_error', 
                       return_value=ErrorMessages.DATABASE_ERROR):
                 # Act
                 success, error = UserModel.update_user_info(
@@ -420,9 +420,9 @@ class TestUpdateUserInfo:
     def test_update_user_generic_exception(self):
         """Test update handles generic exceptions gracefully."""
         # Arrange
-        with patch('models.user_model.QueryHelper.execute', 
+        with patch('src.models.user_model.QueryHelper.execute', 
                   side_effect=Exception("Unexpected error")):
-            with patch('models.user_model.ErrorMessages.log_and_mask_error', 
+            with patch('src.models.user_model.ErrorMessages.log_and_mask_error', 
                       return_value=ErrorMessages.GENERIC_ERROR):
                 # Act
                 success, error = UserModel.update_user_info(
@@ -441,7 +441,7 @@ class TestUpdateUserInfo:
     def test_update_user_deactivation(self):
         """Test updating user to deactivate them."""
         # Arrange
-        with patch('models.user_model.QueryHelper.execute', 
+        with patch('src.models.user_model.QueryHelper.execute', 
                   return_value={"rows_affected": 1}) as mock_execute:
             # Act
             success, error = UserModel.update_user_info(
@@ -470,7 +470,7 @@ class TestGetAllUsers:
             {"user_id": 2, "username": "user2", "full_name": "User Two", "user_role": "employee", "is_active": False}
         ]
         
-        with patch('models.user_model.QueryHelper.fetch_all', return_value=mock_rows):
+        with patch('src.models.user_model.QueryHelper.fetch_all', return_value=mock_rows):
             # Act
             users, error = UserModel.get_all_users()
             
@@ -484,7 +484,7 @@ class TestGetAllUsers:
     def test_get_all_users_empty_result(self):
         """Test get all users when no users exist."""
         # Arrange
-        with patch('models.user_model.QueryHelper.fetch_all', return_value=[]):
+        with patch('src.models.user_model.QueryHelper.fetch_all', return_value=[]):
             # Act
             users, error = UserModel.get_all_users()
             
@@ -496,7 +496,7 @@ class TestGetAllUsers:
     def test_get_all_users_include_inactive_true(self):
         """Test get all users with include_inactive=True."""
         # Arrange
-        with patch('models.user_model.QueryHelper.fetch_all', return_value=[]) as mock_fetch:
+        with patch('src.models.user_model.QueryHelper.fetch_all', return_value=[]) as mock_fetch:
             # Act
             UserModel.get_all_users(include_inactive=True)
             
@@ -508,7 +508,7 @@ class TestGetAllUsers:
     def test_get_all_users_include_inactive_false(self):
         """Test get all users with include_inactive=False filters inactive users."""
         # Arrange
-        with patch('models.user_model.QueryHelper.fetch_all', return_value=[]) as mock_fetch:
+        with patch('src.models.user_model.QueryHelper.fetch_all', return_value=[]) as mock_fetch:
             # Act
             UserModel.get_all_users(include_inactive=False)
             
@@ -520,7 +520,7 @@ class TestGetAllUsers:
     def test_get_all_users_ordered_by_id(self):
         """Test that results are ordered by user_id ASC."""
         # Arrange
-        with patch('models.user_model.QueryHelper.fetch_all', return_value=[]) as mock_fetch:
+        with patch('src.models.user_model.QueryHelper.fetch_all', return_value=[]) as mock_fetch:
             # Act
             UserModel.get_all_users()
             
@@ -532,9 +532,9 @@ class TestGetAllUsers:
     def test_get_all_users_database_error(self):
         """Test get all users handles database errors gracefully."""
         # Arrange
-        with patch('models.user_model.QueryHelper.fetch_all', 
+        with patch('src.models.user_model.QueryHelper.fetch_all', 
                   side_effect=DatabaseError("Query failed")):
-            with patch('models.user_model.ErrorMessages.log_and_mask_error', 
+            with patch('src.models.user_model.ErrorMessages.log_and_mask_error', 
                       return_value=ErrorMessages.DATABASE_ERROR):
                 # Act
                 users, error = UserModel.get_all_users()
@@ -547,9 +547,9 @@ class TestGetAllUsers:
     def test_get_all_users_generic_exception(self):
         """Test get all users handles generic exceptions gracefully."""
         # Arrange
-        with patch('models.user_model.QueryHelper.fetch_all', 
+        with patch('src.models.user_model.QueryHelper.fetch_all', 
                   side_effect=Exception("Unexpected error")):
-            with patch('models.user_model.ErrorMessages.log_and_mask_error', 
+            with patch('src.models.user_model.ErrorMessages.log_and_mask_error', 
                       return_value=ErrorMessages.GENERIC_ERROR):
                 # Act
                 users, error = UserModel.get_all_users()
@@ -570,7 +570,7 @@ class TestGetUserById:
             {"user_id": 1, "username": "user1", "full_name": "User One", "user_role": "admin", "is_active": True}
         ]
         
-        with patch('models.user_model.QueryHelper.fetch_all', return_value=mock_rows):
+        with patch('src.models.user_model.QueryHelper.fetch_all', return_value=mock_rows):
             # Act
             result = UserModel.get_user_by_id(1)
             
@@ -582,7 +582,7 @@ class TestGetUserById:
     def test_get_user_by_id_not_found(self):
         """Test get user by ID when user does not exist."""
         # Arrange
-        with patch('models.user_model.QueryHelper.fetch_all', return_value=[]):
+        with patch('src.models.user_model.QueryHelper.fetch_all', return_value=[]):
             # Act
             result = UserModel.get_user_by_id(999)
             
@@ -593,9 +593,9 @@ class TestGetUserById:
     def test_get_user_by_id_database_error(self):
         """Test get user by ID handles database errors gracefully."""
         # Arrange
-        with patch('models.user_model.QueryHelper.fetch_all', 
+        with patch('src.models.user_model.QueryHelper.fetch_all', 
                   side_effect=DatabaseError("Query failed")):
-            with patch('models.user_model.ErrorMessages.log_and_mask_error', 
+            with patch('src.models.user_model.ErrorMessages.log_and_mask_error', 
                       return_value=ErrorMessages.DATABASE_ERROR):
                 # Act
                 result = UserModel.get_user_by_id(1)
@@ -607,9 +607,9 @@ class TestGetUserById:
     def test_get_user_by_id_generic_exception(self):
         """Test get user by ID handles generic exceptions gracefully."""
         # Arrange
-        with patch('models.user_model.QueryHelper.fetch_all', 
+        with patch('src.models.user_model.QueryHelper.fetch_all', 
                   side_effect=Exception("Unexpected error")):
-            with patch('models.user_model.ErrorMessages.log_and_mask_error', 
+            with patch('src.models.user_model.ErrorMessages.log_and_mask_error', 
                       return_value=ErrorMessages.GENERIC_ERROR):
                 # Act
                 result = UserModel.get_user_by_id(1)
@@ -629,7 +629,7 @@ class TestGetUserByName:
             {"user_id": 1, "username": "john_doe", "full_name": "John Doe", "user_role": "admin", "is_active": True}
         ]
         
-        with patch('models.user_model.QueryHelper.fetch_all', return_value=mock_rows):
+        with patch('src.models.user_model.QueryHelper.fetch_all', return_value=mock_rows):
             # Act
             result = UserModel.get_user_by_name("john")
             
@@ -641,7 +641,7 @@ class TestGetUserByName:
     def test_get_user_by_name_partial_match(self):
         """Test that username search uses ILIKE with wildcards."""
         # Arrange
-        with patch('models.user_model.QueryHelper.fetch_all', return_value=[]) as mock_fetch:
+        with patch('src.models.user_model.QueryHelper.fetch_all', return_value=[]) as mock_fetch:
             # Act
             UserModel.get_user_by_name("john")
             
@@ -653,7 +653,7 @@ class TestGetUserByName:
     def test_get_user_by_name_case_insensitive(self):
         """Test that username search is case-insensitive (ILIKE)."""
         # Arrange
-        with patch('models.user_model.QueryHelper.fetch_all', return_value=[]) as mock_fetch:
+        with patch('src.models.user_model.QueryHelper.fetch_all', return_value=[]) as mock_fetch:
             # Act
             UserModel.get_user_by_name("JOHN")
             
@@ -670,7 +670,7 @@ class TestGetUserByName:
             {"user_id": 2, "username": "john_smith", "full_name": "John Smith", "user_role": "employee", "is_active": True}
         ]
         
-        with patch('models.user_model.QueryHelper.fetch_all', return_value=mock_rows):
+        with patch('src.models.user_model.QueryHelper.fetch_all', return_value=mock_rows):
             # Act
             result = UserModel.get_user_by_name("john")
             
@@ -683,7 +683,7 @@ class TestGetUserByName:
     def test_get_user_by_name_not_found(self):
         """Test get user by name when no matches exist."""
         # Arrange
-        with patch('models.user_model.QueryHelper.fetch_all', return_value=[]):
+        with patch('src.models.user_model.QueryHelper.fetch_all', return_value=[]):
             # Act
             result = UserModel.get_user_by_name("nonexistent")
             
@@ -694,9 +694,9 @@ class TestGetUserByName:
     def test_get_user_by_name_database_error(self):
         """Test get user by name handles database errors gracefully."""
         # Arrange
-        with patch('models.user_model.QueryHelper.fetch_all', 
+        with patch('src.models.user_model.QueryHelper.fetch_all', 
                   side_effect=DatabaseError("Query failed")):
-            with patch('models.user_model.ErrorMessages.log_and_mask_error', 
+            with patch('src.models.user_model.ErrorMessages.log_and_mask_error', 
                       return_value=ErrorMessages.DATABASE_ERROR):
                 # Act
                 result = UserModel.get_user_by_name("john")
@@ -708,9 +708,9 @@ class TestGetUserByName:
     def test_get_user_by_name_generic_exception(self):
         """Test get user by name handles generic exceptions gracefully."""
         # Arrange
-        with patch('models.user_model.QueryHelper.fetch_all', 
+        with patch('src.models.user_model.QueryHelper.fetch_all', 
                   side_effect=Exception("Unexpected error")):
-            with patch('models.user_model.ErrorMessages.log_and_mask_error', 
+            with patch('src.models.user_model.ErrorMessages.log_and_mask_error', 
                       return_value=ErrorMessages.GENERIC_ERROR):
                 # Act
                 result = UserModel.get_user_by_name("john")
@@ -726,7 +726,7 @@ class TestChangeUserPassword:
     def test_change_password_success(self):
         """Test successful password change."""
         # Arrange
-        with patch('models.user_model.QueryHelper.execute', 
+        with patch('src.models.user_model.QueryHelper.execute', 
                   return_value={"rows_affected": 1}):
             # Act
             success, error = UserModel.change_user_password(1, "NewPassword123!")
@@ -741,7 +741,7 @@ class TestChangeUserPassword:
         # Arrange
         new_password = "NewPassword123!"
         
-        with patch('models.user_model.QueryHelper.execute', 
+        with patch('src.models.user_model.QueryHelper.execute', 
                   return_value={"rows_affected": 1}) as mock_execute:
             # Act
             UserModel.change_user_password(1, new_password)
@@ -791,7 +791,7 @@ class TestChangeUserPassword:
     def test_change_password_user_not_found(self):
         """Test changing password for non-existent user."""
         # Arrange
-        with patch('models.user_model.QueryHelper.execute', 
+        with patch('src.models.user_model.QueryHelper.execute', 
                   return_value={"rows_affected": 0}):
             # Act
             success, error = UserModel.change_user_password(999, "NewPassword123!")
@@ -804,9 +804,9 @@ class TestChangeUserPassword:
     def test_change_password_database_error(self):
         """Test change password handles database errors gracefully."""
         # Arrange
-        with patch('models.user_model.QueryHelper.execute', 
+        with patch('src.models.user_model.QueryHelper.execute', 
                   side_effect=DatabaseError("Update failed")):
-            with patch('models.user_model.ErrorMessages.log_and_mask_error', 
+            with patch('src.models.user_model.ErrorMessages.log_and_mask_error', 
                       return_value=ErrorMessages.DATABASE_ERROR):
                 # Act
                 success, error = UserModel.change_user_password(1, "NewPassword123!")
@@ -819,9 +819,9 @@ class TestChangeUserPassword:
     def test_change_password_generic_exception(self):
         """Test change password handles generic exceptions gracefully."""
         # Arrange
-        with patch('models.user_model.QueryHelper.execute', 
+        with patch('src.models.user_model.QueryHelper.execute', 
                   side_effect=Exception("Unexpected error")):
-            with patch('models.user_model.ErrorMessages.log_and_mask_error', 
+            with patch('src.models.user_model.ErrorMessages.log_and_mask_error', 
                       return_value=ErrorMessages.GENERIC_ERROR):
                 # Act
                 success, error = UserModel.change_user_password(1, "NewPassword123!")
@@ -879,7 +879,7 @@ class TestUserModelEdgeCases:
             "user_role": "admin"
         }
         
-        with patch('models.user_model.QueryHelper.fetch_one', return_value=mock_row):
+        with patch('src.models.user_model.QueryHelper.fetch_one', return_value=mock_row):
             # Act
             user, error = UserModel.authenticate_user("user", password)
             
@@ -891,10 +891,10 @@ class TestUserModelEdgeCases:
     def test_create_user_with_unicode_characters(self):
         """Test creating user with unicode characters in fields."""
         # Arrange
-        with patch('models.user_model.QueryHelper.fetch_one', return_value=None):
-            with patch('models.user_model.QueryHelper.execute', return_value={"success": True}):
-                with patch('models.user_model.QueryHelper.begin_transaction'):
-                    with patch('models.user_model.QueryHelper.commit'):
+        with patch('src.models.user_model.QueryHelper.fetch_one', return_value=None):
+            with patch('src.models.user_model.QueryHelper.execute', return_value={"success": True}):
+                with patch('src.models.user_model.QueryHelper.begin_transaction'):
+                    with patch('src.models.user_model.QueryHelper.commit'):
                         # Act
                         success, error = UserModel.create_user(
                             username="josé",
@@ -911,7 +911,7 @@ class TestUserModelEdgeCases:
     def test_get_user_by_name_with_sql_special_characters(self):
         """Test search handles SQL wildcards in username."""
         # Arrange
-        with patch('models.user_model.QueryHelper.fetch_all', return_value=[]) as mock_fetch:
+        with patch('src.models.user_model.QueryHelper.fetch_all', return_value=[]) as mock_fetch:
             # Act - search with % character
             UserModel.get_user_by_name("test%user")
             

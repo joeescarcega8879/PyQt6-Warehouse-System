@@ -88,7 +88,7 @@ class TestLogAndMaskError:
         test_error = Exception("Internal error")
         custom_message = "Custom user-facing message"
         
-        with patch("common.error_messages.logger"):
+        with patch("src.common.error_messages.logger"):
             result = ErrorMessages.log_and_mask_error(
                 error=test_error,
                 context="test operation",
@@ -101,7 +101,7 @@ class TestLogAndMaskError:
         """Test default behavior returns GENERIC_ERROR"""
         test_error = Exception("Some error")
         
-        with patch("common.error_messages.logger"):
+        with patch("src.common.error_messages.logger"):
             result = ErrorMessages.log_and_mask_error(
                 error=test_error,
                 context="test operation"
@@ -113,7 +113,7 @@ class TestLogAndMaskError:
         """Test that exception details are not in user message"""
         test_error = Exception("SECRET_PASSWORD=abc123, DB_CONNECTION=localhost:5432")
         
-        with patch("common.error_messages.logger"):
+        with patch("src.common.error_messages.logger"):
             result = ErrorMessages.log_and_mask_error(
                 error=test_error,
                 context="test operation",
@@ -135,7 +135,7 @@ class TestLogAndMaskError:
             Exception("Generic exception")
         ]
         
-        with patch("common.error_messages.logger"):
+        with patch("src.common.error_messages.logger"):
             for exc in exceptions:
                 result = ErrorMessages.log_and_mask_error(
                     error=exc,
@@ -153,7 +153,7 @@ class TestLogDatabaseError:
         """Test database error logging with operation"""
         test_error = Exception("Connection refused")
         
-        with patch("common.error_messages.logger") as mock_log:
+        with patch("src.common.error_messages.logger") as mock_log:
             result = ErrorMessages.log_database_error(
                 error=test_error,
                 operation="SELECT"
@@ -166,7 +166,7 @@ class TestLogDatabaseError:
         """Test database error logging with table name"""
         test_error = Exception("Table not found")
         
-        with patch("common.error_messages.logger") as mock_log:
+        with patch("src.common.error_messages.logger") as mock_log:
             result = ErrorMessages.log_database_error(
                 error=test_error,
                 operation="INSERT",
@@ -184,7 +184,7 @@ class TestLogDatabaseError:
         """Test that generic database error is returned"""
         test_error = Exception("Detailed DB error with connection string")
         
-        with patch("common.error_messages.logger"):
+        with patch("src.common.error_messages.logger"):
             result = ErrorMessages.log_database_error(
                 error=test_error,
                 operation="UPDATE",
@@ -204,7 +204,7 @@ class TestLogSecurityEvent:
     
     def test_logs_basic_security_event(self):
         """Test logging basic security event"""
-        with patch("common.error_messages.logger") as mock_log:
+        with patch("src.common.error_messages.logger") as mock_log:
             ErrorMessages.log_security_event(
                 event="Failed login attempt"
             )
@@ -216,7 +216,7 @@ class TestLogSecurityEvent:
     
     def test_logs_security_event_with_username(self):
         """Test security event logging with username"""
-        with patch("common.error_messages.logger") as mock_log:
+        with patch("src.common.error_messages.logger") as mock_log:
             ErrorMessages.log_security_event(
                 event="Unauthorized access attempt",
                 username="testuser"
@@ -228,7 +228,7 @@ class TestLogSecurityEvent:
     
     def test_logs_security_event_with_ip_address(self):
         """Test security event logging with IP address"""
-        with patch("common.error_messages.logger") as mock_log:
+        with patch("src.common.error_messages.logger") as mock_log:
             ErrorMessages.log_security_event(
                 event="Suspicious activity",
                 ip_address="192.168.1.100"
@@ -240,7 +240,7 @@ class TestLogSecurityEvent:
     
     def test_logs_security_event_with_all_parameters(self):
         """Test security event logging with all parameters"""
-        with patch("common.error_messages.logger") as mock_log:
+        with patch("src.common.error_messages.logger") as mock_log:
             ErrorMessages.log_security_event(
                 event="Multiple failed logins",
                 username="admin",
@@ -256,7 +256,7 @@ class TestLogSecurityEvent:
     
     def test_security_events_use_warning_level(self):
         """Test that security events are logged at WARNING level"""
-        with patch("common.error_messages.logger") as mock_log:
+        with patch("src.common.error_messages.logger") as mock_log:
             ErrorMessages.log_security_event(event="Test event")
         
         # Should call warning, not error or info
@@ -296,10 +296,10 @@ class TestGetPermissionError:
     
     def test_returns_formatted_permission_error(self):
         """Test permission error formatting"""
-        result = ErrorMessages.get_permission_error("delete users")
+        result = ErrorMessages.get_permission_error("eliminar usuarios")
         
-        assert "permission" in result.lower()
-        assert "delete users" in result
+        assert "permiso" in result.lower()
+        assert "eliminar usuarios" in result
     
     def test_permission_error_is_clear(self):
         """Test that permission error is user-friendly"""
@@ -350,9 +350,9 @@ class TestErrorMessageSecurity:
     def test_error_messages_are_actionable(self):
         """Test that error messages give users guidance"""
         messages_with_action = [
-            (ErrorMessages.SAVE_FAILED, ["please", "try", "again"]),
-            (ErrorMessages.SESSION_EXPIRED, ["log", "in", "again"]),
-            (ErrorMessages.GENERIC_ERROR, ["contact", "administrator"])
+            (ErrorMessages.SAVE_FAILED, ["intenta", "de nuevo"]),
+            (ErrorMessages.SESSION_EXPIRED, ["inicia sesión", "de nuevo"]),
+            (ErrorMessages.GENERIC_ERROR, ["contacta", "administrador"])
         ]
         
         # Each message should either tell user what to do or who to contact
