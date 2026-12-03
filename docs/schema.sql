@@ -238,5 +238,35 @@ CREATE INDEX idx_prod_req_status    ON public.production_requests       USING bt
 CREATE INDEX idx_prod_req_items_req ON public.production_request_items  USING btree (request_id);
 
 -- =============================================================================
+-- TRIGGERS
+-- =============================================================================
+
+-- El stock de cada material se mantiene a partir de sus recepciones
+-- (ver src/database/migrations/003_stock_from_receipts.sql)
+CREATE OR REPLACE FUNCTION public.fn_supplier_receipts_stock()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF TG_OP IN ('UPDATE', 'DELETE') THEN
+        UPDATE public.materials
+           SET stock_quantity = stock_quantity - OLD.quantity_received
+         WHERE material_id = OLD.material_id;
+    END IF;
+    IF TG_OP IN ('INSERT', 'UPDATE') THEN
+        UPDATE public.materials
+           SET stock_quantity = stock_quantity + NEW.quantity_received
+         WHERE material_id = NEW.material_id;
+    END IF;
+    RETURN NULL;
+END;
+$$;
+
+CREATE TRIGGER trg_supplier_receipts_stock
+    AFTER INSERT OR DELETE OR UPDATE OF material_id, quantity_received
+    ON public.supplier_receipts
+    FOR EACH ROW EXECUTE FUNCTION public.fn_supplier_receipts_stock();
+
+-- =============================================================================
 -- FIN DEL SCHEMA
 -- =============================================================================
