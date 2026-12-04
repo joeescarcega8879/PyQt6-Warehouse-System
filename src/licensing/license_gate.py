@@ -114,6 +114,17 @@ class ActivationDialog(QDialog):
             QGuiApplication.restoreOverrideCursor()
 
 
+def verificar_en_servidor(client) -> None:
+    """Pregunta al servidor (renueva el JWT) para enterarse ya de una revocación.
+
+    Sin conexión, sigue con el JWT guardado mientras dure la gracia (lanza SinConexion si no).
+    """
+    try:
+        client.renew()
+    except SinConexion:
+        client.ensure_token()
+
+
 def ensure_license(client, dialog_factory: Callable[..., QDialog] = ActivationDialog) -> bool:
     """Deja seguir solo con una licencia válida. False si el usuario sale o no hay forma."""
     aviso = None
@@ -123,7 +134,7 @@ def ensure_license(client, dialog_factory: Callable[..., QDialog] = ActivationDi
                 return False
             return True
         try:
-            client.ensure_token()
+            verificar_en_servidor(client)
         except LicenciaTerminada:
             # renew() ya borró los tokens: se vuelve a pedir una clave.
             client.olvidar()
@@ -175,6 +186,13 @@ class LicenseMonitor(QObject):
     def _run(self) -> None:
         try:
             self.client.ensure_token()
+            if not self.client.estado.sin_conexion:
+                # El JWT local dura 15 min; el servidor revalida la licencia en cada petición,
+                # así una revocación se nota en el siguiente minuto.
+                try:
+                    self.client.licencia()
+                except (SinConexion, ValueError):
+                    pass  # corte momentáneo o respuesta rara: la gracia la decide ensure_token
         except LicenciaTerminada:
             self.terminated.emit(LicenciaTerminada.MENSAJE)
         except SinConexion as exc:
