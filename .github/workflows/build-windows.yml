@@ -14,17 +14,17 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
 
       - name: Dependencias
         run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt -r requirements-dev.txt "pyinstaller>=6.11,<7"
+          # `python -m pip`: en Windows, pip.exe no puede reemplazarse a sí mismo (requirements fija pip).
+          python -m pip install -r requirements.txt -r requirements-dev.txt "pyinstaller>=6.11,<7"
 
       - name: Tests
         env:
