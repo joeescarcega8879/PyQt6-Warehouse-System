@@ -1,6 +1,7 @@
 import sys
 from PyQt6.QtWidgets import QApplication, QMdiSubWindow, QMessageBox
 from PyQt6.QtCore import QObject, QEvent, QTimer
+from PyQt6.QtGui import QIcon
 
 from src.database.connection import connect_db, close_db
 from src.config.settings import AppConfig
@@ -17,6 +18,7 @@ from src.views.generic_view import GenericView
 from src.views.dashboard_view import DashboardView
 from src.views.audit_view import AuditView
 
+from src.common import theme
 from src.common.style_manager import StyleManager
 from src.common.status_bar_controller import StatusBarController
 from src.common.session_manager import SessionManager
@@ -296,6 +298,7 @@ def main():
 
     StyleManager.load_global_styles()
     StyleManager.apply_to_app(app)
+    app.setWindowIcon(QIcon(str(theme.ASSETS_DIR / "icons" / "app.png")))
     
     # Show environment info in development mode
     if AppConfig.is_development():

@@ -39,6 +39,7 @@ jobs:
       - name: PyInstaller
         run: >
           pyinstaller --noconfirm --clean --windowed --name WarehouseSystem
+          --icon packaging/assets/app.ico
           --add-data "src/assets;src/assets"
           --add-data "src/licensing/lfs_jwt_public.pem;src/licensing"
           main_application.py
@@ -53,7 +54,7 @@ jobs:
           }
           iscc /DAppVersion=${{ steps.version.outputs.app }} packaging\warehouse.iss
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: WarehouseSystem-Setup-${{ steps.version.outputs.app }}
           path: dist/installer/*.exe
