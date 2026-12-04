@@ -75,7 +75,7 @@ class LoginView(QWidget):
 
         feats = QHBoxLayout()
         feats.setSpacing(24)
-        for icon_name, text in (("lock", "Contraseñas cifradas con bcrypt"),
+        for icon_name, text in (("lock", "Contraseñas protegidas en el servidor (Argon2id)"),
                                 ("shield", "Permisos por rol"),
                                 ("list", "Bitácora de auditoría")):
             row = QHBoxLayout()

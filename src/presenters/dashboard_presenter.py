@@ -4,6 +4,7 @@ from src.common import theme
 from src.common.error_messages import ErrorMessages
 from src.domain.permissions import Permission
 from src.domain.permissions_service import PermissionService
+from src.api import ApiError
 from src.models.dashboard_model import DashboardModel
 from src.presenters.base_presenter import BasePresenter
 
@@ -54,5 +55,7 @@ class DashboardPresenter(BasePresenter):
                 r["quantity"] = _fmt_qty(r["quantity_received"])
                 r["received_at"] = _fmt_ts(r["received_at"])
             self.view.set_receipts(receipts)
+        except ApiError as e:
+            self._emit_error(e.mensaje)
         except Exception as e:
-            self._emit_error(ErrorMessages.log_and_mask_error(e, "Loading dashboard", ErrorMessages.DATABASE_ERROR))
+            self._emit_error(ErrorMessages.log_and_mask_error(e, "Loading dashboard", ErrorMessages.GENERIC_ERROR))

@@ -7,7 +7,7 @@ from pathlib import Path
 LFS_URL = os.getenv("LFS_URL", "https://api.licencesfservices.borderbyte.com.mx")
 # Forma parte del ID del equipo y del nombre en el llavero: no cambiarlo entre versiones.
 APP_NAME = "almacen"
-APP_VERSION = "1.0.2"
+APP_VERSION = "1.1.0"
 
 # Con PyInstaller los datos van en sys._MEIPASS; en desarrollo, junto a este archivo.
 _BASE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent.parent))

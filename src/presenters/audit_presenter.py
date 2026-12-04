@@ -33,7 +33,8 @@ _ACTIONS = {
     "suppliers.deleted": "eliminó el proveedor {ref}",
     "generic.entity.denied": "intentó una acción sin permiso",
 }
-_PREFIX = {"production_requests": "SP-", "SupplierReceipt": "RC-"}
+_PREFIX = {"production_requests": "SP-", "SupplierReceipt": "RC-",
+           "production_request": "SP-", "receipt": "RC-"}  # nombres del servidor
 _NAME_KEYS = ("name", "supplier_name", "username", "line_name")
 
 

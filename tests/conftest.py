@@ -9,7 +9,6 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from PyQt6.QtWidgets import QApplication
-from PyQt6.QtSql import QSqlDatabase
 
 # Add project root to Python path
 project_root = Path(__file__).parent.parent
@@ -34,49 +33,6 @@ def qapp():
         app = QApplication([])
     yield app
     # Cleanup happens automatically when session ends
-
-
-@pytest.fixture
-def mock_database():
-    """
-    Mock database connection for testing without real database.
-    Useful for unit tests that should be isolated from database.
-    
-    Returns:
-        MagicMock: Mocked QSqlDatabase instance
-    """
-    mock_db = MagicMock(spec=QSqlDatabase)
-    mock_db.isOpen.return_value = True
-    mock_db.transaction.return_value = True
-    mock_db.commit.return_value = True
-    mock_db.rollback.return_value = True
-    return mock_db
-
-
-@pytest.fixture
-def mock_query_helper(mock_database):
-    """
-    Mock QueryHelper class methods for testing without database.
-    This patches the QueryHelper class to return mock results.
-    
-    Usage in tests:
-        def test_something(mock_query_helper):
-            mock_query_helper.fetch_one.return_value = {"id": 1, "name": "test"}
-            # Your test code here
-    
-    Returns:
-        MagicMock: Mocked QueryHelper with common methods
-    """
-    with patch("src.database.query_helper.QueryHelper") as mock_helper:
-        # Setup default return values
-        mock_helper.fetch_one.return_value = None
-        mock_helper.fetch_all.return_value = []
-        mock_helper.execute.return_value = {"last_insert_id": 1, "rows_affected": 1}
-        mock_helper.begin_transaction.return_value = None
-        mock_helper.commit.return_value = None
-        mock_helper.rollback.return_value = None
-        
-        yield mock_helper
 
 
 @pytest.fixture

@@ -1,18 +1,16 @@
 # PyQt6 Warehouse System
 
-Desktop mini-ERP/warehouse app built with Python + PyQt6 using an MVP architecture. Uses PostgreSQL, includes authentication (bcrypt), role-based permissions (RBAC), and audit logging.
+Desktop mini-ERP/warehouse app built with Python + PyQt6 using an MVP architecture. Data lives on the LFS server (one database per customer) and is accessed through its HTTPS API; authentication, role permissions (RBAC) and audit logging are enforced on the server.
 
 ![Python](https://img.shields.io/badge/Python-97.7%25-blue.svg)
 ![PyQt6](https://img.shields.io/badge/PyQt6-Desktop-orange.svg)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Database-blue.svg)
 
 ---
 
 ## Features
 
-- Secure authentication with bcrypt
-- Password complexity validation
-- Login rate limiting and brute force protection
+- Login against the server (Argon2id, lockout after 5 failures); first start creates the company admin
+- Password complexity validation; temporary passwords must be changed at first login
 - Session timeout for security
 - Role-based access control (RBAC) with 5 roles: admin, supervisor, leader, operator, viewer
 - Audit trail for all critical operations
@@ -27,44 +25,17 @@ Desktop mini-ERP/warehouse app built with Python + PyQt6 using an MVP architectu
 
 ## Quick Start
 
-### Prerequisites
+The customer only installs the app (Windows installer from GitHub Actions) and enters the
+license key on first start. Nothing else to configure: no database, no `.env`.
 
-- Python 3.12+
-- PostgreSQL 14+
-- PyQt6
+For development:
 
-### Installation
-
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/joeescarcega8879/PyQt6-Warehouse-System.git
-   cd PyQt6-Warehouse-System
-   ```
-
-2. **Install dependencies**
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-3. **Configure environment variables**
-   ```bash
-   cp .env.example .env
-   # Edit .env with your database credentials
-   ```
-
-4. **Set up the database**
-   ```bash
-   # Create schema from scratch
-   psql -h localhost -U <DB_USER> -d <DB_NAME> -f docs/schema.sql
-
-   # (Optional) Load test data
-   psql -h localhost -U <DB_USER> -d <DB_NAME> -f docs/seed_data.sql
-   ```
-
-5. **Run the application**
-   ```bash
-   python main_application.py
-   ```
+```bash
+pip install -r requirements.txt -r requirements-dev.txt
+python main_application.py            # uses the production API by default
+LFS_URL=http://127.0.0.1:8000 python main_application.py   # or a local LFS API
+pytest tests/
+```
 
 ---
 
@@ -90,46 +61,15 @@ new version.
 
 ---
 
-## Database Management
-
-| File | Purpose |
-|---|---|
-| `docs/schema.sql` | Full DDL — creates all tables, sequences, constraints and indexes |
-| `docs/reset_db.sql` | DROP CASCADE all tables + recreate schema — for development/testing |
-| `docs/seed_data.sql` | Idempotent test data (`ON CONFLICT DO NOTHING`) |
-
-```bash
-# Full reset + reload structure
-psql -h localhost -U <DB_USER> -d <DB_NAME> -f docs/reset_db.sql
-
-# Full reset + structure + test data
-psql -h localhost -U <DB_USER> -d <DB_NAME> -f docs/reset_db.sql
-psql -h localhost -U <DB_USER> -d <DB_NAME> -f docs/seed_data.sql
-```
-
-**Test data password (all users):** `Admin1234!`
-
----
-
 ## Configuration
 
-All sensitive configuration is managed through environment variables in the `.env` file:
+Optional environment variables (`.env` is only for development):
 
 | Variable | Description | Default |
 |---|---|---|
-| `DB_HOST` | Database host | `localhost` |
-| `DB_PORT` | Database port | `5432` |
-| `DB_NAME` | Database name | (required) |
-| `DB_USER` | Database username | (required) |
-| `DB_PASSWORD` | Database password | (required) |
-| `DB_SSL_MODE` | SSL mode | `prefer` |
-| `APP_ENV` | Environment (`development`/`production`) | `production` |
+| `LFS_URL` | LFS API base URL | `https://api.licencesfservices.borderbyte.com.mx` |
 | `SESSION_TIMEOUT_MINUTES` | Inactivity timeout in minutes | `30` |
-| `MAX_LOGIN_ATTEMPTS` | Max failed logins before lockout | `5` |
-| `LOGIN_LOCKOUT_MINUTES` | Lockout duration in minutes | `30` |
-| `PASSWORD_MIN_LENGTH` | Minimum password length | `8` |
-
-**IMPORTANT:** Never commit the `.env` file to version control.
+| `PASSWORD_MIN_LENGTH` | Minimum password length (the server enforces 8) | `8` |
 
 ---
 
@@ -139,21 +79,19 @@ All sensitive configuration is managed through environment variables in the `.en
 PyQt6-Warehouse-System/
 ├── main_application.py      # Entry point + navigation controller
 ├── src/
-│   ├── models/              # Data layer (QSqlQuery via QueryHelper)
+│   ├── api/                 # HTTP client for /v1/almacen (license + user session)
+│   ├── licensing/           # LFS license: activation, renewal, closes when revoked
+│   ├── models/              # Data layer: calls the API, returns the same shapes as before
 │   ├── presenters/          # Business logic (MVP Presenter)
 │   ├── views/               # UI layer (PyQt6 widgets built in code)
 │   │   ├── components.py    # Shared widgets: cards, chips, inputs, switch, tables
 │   │   └── sidebar.py       # Navigation sidebar
 │   ├── domain/              # Business rules (permissions, audit, password policy)
 │   ├── common/              # Shared utilities (session, status bar, formatting)
-│   ├── database/            # DB connection + QueryHelper + migrations
 │   ├── assets/              # QSS theme (styles.css), SVG indicators, IBM Plex fonts (OFL)
 │   └── config/              # Settings (dotenv) + logger config
 ├── tests/                   # Unit tests (pytest)
-├── docs/                    # SQL files
-│   ├── schema.sql
-│   ├── reset_db.sql
-│   └── seed_data.sql
+├── packaging/               # Inno Setup script, icon and installer images
 ├── logs/                    # Rotating log files (app_YYYYMMDD.log)
 ├── .env.example             # Environment template
 └── requirements.txt
@@ -165,13 +103,13 @@ PyQt6-Warehouse-System/
 
 MVP (Model-View-Presenter):
 
-- **Model** — `src/models/`: database access only, returns `tuple[bool, str|None]` or `list[tuple]`
+- **Model** — `src/models/`: API access only (`src/api`), returns `tuple[bool, str|None]` or `list[dict]`; dates as `QDateTime`
 - **View** — `src/views/`: PyQt6 widgets built in code, passive — emits signals only. Styling lives in `src/assets/styles.css`; views set dynamic properties (`variant`, `role`, `card`, `chip`) that the stylesheet selects on. Colors and labels are in `src/common/theme.py`, icons in `src/common/icons.py`.
 - **Presenter** — `src/presenters/`: business logic, connects view signals to model calls
 - **Domain** — `src/domain/`: pure policies (permissions, password rules, rate limiting)
 - **Common** — `src/common/`: shared utilities (session manager, status bar, formatting)
 
-All module presenters inherit from `BasePresenter`. All module models inherit from `BaseModel`.
+All module presenters inherit from `BasePresenter`. Permissions are checked again by the server on every request.
 
 ---
 

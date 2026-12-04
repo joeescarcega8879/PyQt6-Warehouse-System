@@ -17,56 +17,10 @@ except ImportError:
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 ENV_FILE = BASE_DIR / ".env"
 
-if not ENV_FILE.exists():
-    print("WARNING: .env file not found")
-    print(f"Expected location: {ENV_FILE}")
-    print("Copy .env.example to .env and configure your credentials")
-    print("The application will try to use default values where possible")
+# El .env es opcional (solo para desarrollo): los datos vienen de la API, no de una base local.
 
 
 load_dotenv(ENV_FILE)
-
-
-class DatabaseConfig:
-    """Database connection settings loaded from environment variables"""
-    
-    HOST: str = os.getenv("DB_HOST", "localhost")
-    PORT: int = int(os.getenv("DB_PORT", "5432"))
-    NAME: Optional[str] = os.getenv("DB_NAME")
-    USER: Optional[str] = os.getenv("DB_USER")
-    PASSWORD: Optional[str] = os.getenv("DB_PASSWORD")
-    SSL_MODE: str = os.getenv("DB_SSL_MODE", "prefer")
-    
-    @classmethod
-    def validate(cls) -> tuple[bool, str]:
-        """
-        Validate that all required database settings are present.
-        
-        Returns:
-            tuple[bool, str]: (is_valid, message)
-        """
-        required_fields = {
-            "DB_NAME": cls.NAME,
-            "DB_USER": cls.USER,
-            "DB_PASSWORD": cls.PASSWORD
-        }
-        
-        missing = [key for key, value in required_fields.items() if not value]
-        
-        if missing:
-            return False, f"Missing required configuration: {', '.join(missing)}"
-        
-        return True, "Database configuration valid"
-    
-    @classmethod
-    def get_connection_string(cls) -> str:
-        """
-        Get connection options string for QSqlDatabase.
-        
-        Returns:
-            str: Connection options string
-        """
-        return f"sslmode={cls.SSL_MODE}"
 
 
 class AppConfig:
@@ -107,19 +61,3 @@ class SecurityConfig:
     
     # Special characters allowed in passwords
     SPECIAL_CHARS: str = "!@#$%^&*()_+-=[]{}|;:,.<>?"
-
-
-# Validate configuration on import if not in test mode
-if not os.getenv("TESTING"):
-    is_valid, message = DatabaseConfig.validate()
-    if not is_valid and not ENV_FILE.exists():
-        print(f"Configuration error: {message}")
-        print("Please create a .env file with required database credentials")
-
-    # Display configuration info in development mode
-    if AppConfig.is_development() and is_valid:
-        print("Configuration loaded successfully:")
-        print(f"  - Environment: {AppConfig.ENV}")
-        print(f"  - DB Host: {DatabaseConfig.HOST}:{DatabaseConfig.PORT}")
-        print(f"  - DB Name: {DatabaseConfig.NAME}")
-        print(f"  - SSL Mode: {DatabaseConfig.SSL_MODE}")

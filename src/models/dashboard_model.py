@@ -1,85 +1,57 @@
-"""Read-only aggregate queries for the dashboard (Panel)."""
-from src.database.query_helper import QueryHelper
+"""Datos del panel (dashboard) a través de la API: llegan juntos en GET /v1/almacen/dashboard.
+
+La pantalla pide resumen, pendientes, estados, líneas y recepciones una tras otra al cargar;
+la respuesta se guarda unos segundos para hacer una sola petición por carga.
+"""
+
+import time
+
+from src.api import get_api
+from src.api.convert import filas, qdt
+
+_TTL_S = 2.0
 
 
 class DashboardModel:
+    _cache: dict | None = None
+    _cuando: float = 0.0
 
-    @staticmethod
-    def get_summary() -> dict:
-        row = QueryHelper.fetch_one(
-            """
-            SELECT
-              (SELECT COUNT(*) FROM production_requests WHERE status = 'SUBMITTED' AND is_active) AS pending,
-              (SELECT COUNT(*) FROM supplier_receipts
-                 WHERE receipt_timestamp >= NOW() - INTERVAL '7 days')                           AS receipts_7d,
-              (SELECT COUNT(*) FROM supplier_receipts)                                           AS receipts_total,
-              (SELECT COUNT(*) FROM materials)                                                   AS materials,
-              (SELECT COUNT(*) FROM suppliers WHERE is_active)                                   AS suppliers_active,
-              (SELECT COUNT(*) FROM suppliers)                                                   AS suppliers_total,
-              (SELECT COUNT(*) FROM production_lines WHERE is_active)                            AS lines_active,
-              (SELECT COUNT(*) FROM production_lines)                                            AS lines_total
-            """
-        ) or {}
-        return {k: int(v or 0) for k, v in row.items()}
+    @classmethod
+    def _datos(cls) -> dict:
+        if cls._cache is None or time.monotonic() - cls._cuando > _TTL_S:
+            cls._cache = get_api().get("/dashboard")  # ApiError: lo maneja el presenter
+            cls._cuando = time.monotonic()
+        return cls._cache
 
-    @staticmethod
-    def get_pending_count() -> int:
-        row = QueryHelper.fetch_one(
-            "SELECT COUNT(*) AS n FROM production_requests WHERE status = 'SUBMITTED' AND is_active"
-        )
-        return int(row["n"]) if row else 0
+    @classmethod
+    def invalidar(cls) -> None:
+        cls._cache = None
 
-    @staticmethod
-    def get_status_counts() -> dict[str, int]:
-        rows = QueryHelper.fetch_all(
-            "SELECT status, COUNT(*) AS n FROM production_requests WHERE is_active GROUP BY status"
-        )
-        return {r["status"]: int(r["n"]) for r in rows}
+    @classmethod
+    def get_summary(cls) -> dict:
+        cls.invalidar()  # primera llamada de cada carga: datos frescos
+        return {k: int(v or 0) for k, v in cls._datos()["resumen"].items()}
 
-    @staticmethod
-    def get_requests_per_line() -> list[dict]:
-        return QueryHelper.fetch_all(
-            """
-            SELECT l.line_name, COUNT(p.request_id) AS n
-            FROM production_lines l
-            LEFT JOIN production_requests p ON p.line_id = l.line_id AND p.is_active
-            GROUP BY l.line_id, l.line_name
-            ORDER BY l.line_name
-            """
-        )
+    @classmethod
+    def get_pending_count(cls) -> int:
+        return int(get_api().get("/dashboard/pendientes")["pendientes"])
 
-    @staticmethod
-    def get_pending_requests(limit: int = 6) -> list[dict]:
-        return QueryHelper.fetch_all(
-            """
-            SELECT p.request_id, l.line_name,
-                   COALESCE(u.full_name, u.username, '—') AS requested_by,
-                   TO_CHAR(p.requested_at, 'DD/MM/YYYY') AS requested_at,
-                   (SELECT COUNT(*) FROM production_request_items i WHERE i.request_id = p.request_id) AS items
-            FROM production_requests p
-            JOIN production_lines l ON l.line_id = p.line_id
-            LEFT JOIN users u ON u.user_id = p.requested_by
-            WHERE p.status = 'SUBMITTED' AND p.is_active
-            ORDER BY p.requested_at DESC
-            LIMIT :limit
-            """,
-            {"limit": limit},
-        )
+    @classmethod
+    def get_status_counts(cls) -> dict[str, int]:
+        return dict(cls._datos()["por_estado"])
 
-    @staticmethod
-    def get_recent_receipts(limit: int = 5) -> list[dict]:
-        return QueryHelper.fetch_all(
-            """
-            SELECT r.receipt_id, m.material_name, m.unit_of_measure, s.supplier_name,
-                   r.quantity_received,
-                   r.receipt_timestamp AS received_at,
-                   COALESCE(u.username, '—') AS created_by
-            FROM supplier_receipts r
-            JOIN materials m ON m.material_id = r.material_id
-            JOIN suppliers s ON s.supplier_id = r.supplier_id
-            LEFT JOIN users u ON u.user_id = r.created_by
-            ORDER BY r.receipt_timestamp DESC, r.receipt_id DESC
-            LIMIT :limit
-            """,
-            {"limit": limit},
-        )
+    @classmethod
+    def get_requests_per_line(cls) -> list[dict]:
+        return [dict(x) for x in cls._datos()["por_linea"]]
+
+    @classmethod
+    def get_pending_requests(cls, limit: int = 6) -> list[dict]:
+        out = []
+        for p in cls._datos()["pendientes"][:limit]:
+            fecha = qdt(p["requested_at"])
+            out.append({**p, "requested_at": fecha.toLocalTime().toString("dd/MM/yyyy") if fecha else ""})
+        return out
+
+    @classmethod
+    def get_recent_receipts(cls, limit: int = 5) -> list[dict]:
+        return filas(cls._datos()["recepciones_recientes"][:limit])
