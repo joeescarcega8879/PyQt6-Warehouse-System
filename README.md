@@ -59,6 +59,10 @@ installer with Inno Setup (`packaging/warehouse.iss`) on every push to `main`. D
 the run's **Artifacts** in the Actions tab. Bump `APP_VERSION` in `src/licensing/config.py` for a
 new version.
 
+To publish a version for customers, push a tag `vX.Y.Z` (matching `APP_VERSION`): the workflow
+creates a GitHub Release with the installer. The public download link always points to the latest one:
+<https://github.com/joeescarcega8879/PyQt6-Warehouse-System/releases/latest/download/WarehouseSystem-Setup.exe>
+
 ---
 
 ## Configuration
