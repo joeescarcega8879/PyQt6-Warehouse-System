@@ -3,9 +3,10 @@ from PyQt6.QtWidgets import QApplication, QMdiSubWindow, QMessageBox
 from PyQt6.QtCore import QObject, QEvent, QTimer
 from PyQt6.QtGui import QIcon
 
-from src.database.connection import connect_db, close_db
+from src.api import AlmacenApi, eventos as api_eventos, set_api
 from src.config.settings import AppConfig
 from src.views.login_view import LoginView
+from src.views.first_admin_view import FirstAdminView
 from src.views.main_view import MainView
 from src.views.user_view import UserView
 from src.views.material_view import MaterialView
@@ -25,6 +26,7 @@ from src.common.session_manager import SessionManager
 from src.common.error_messages import ErrorMessages
 
 from src.presenters.login_presenter import LoginPresenter
+from src.presenters.first_admin_presenter import FirstAdminPresenter
 from src.presenters.main_presenter import MainPresenter
 from src.presenters.material_presenter import MaterialPresenter
 from src.presenters.user_presenter import UserPresenter
@@ -62,7 +64,9 @@ class MainApplication(QObject):
         self.current_user = None
         self._session_label_timer = QTimer(self)
         self._session_label_timer.timeout.connect(self._refresh_sidebar_status)
-        self._init_login()
+        api_eventos.licencia_terminada.connect(self._on_license_terminated)
+        api_eventos.sesion_invalida.connect(self._on_session_invalid)
+        self._start()
 
     def _on_license_status(self, text: str) -> None:
         self.license_text = text
@@ -70,16 +74,57 @@ class MainApplication(QObject):
             self.main_view.sidebar.set_license_text(text)
 
     def _on_license_terminated(self, message: str) -> None:
-        """Licencia revocada/vencida o sin gracia: avisar y cerrar (sin perder la BD abierta)."""
+        """Licencia revocada/vencida o sin gracia: avisar y cerrar."""
+        if getattr(self, "_closing", False):
+            return  # el monitor y una petición pueden avisar a la vez
+        self._closing = True
         if self.session_manager:
             self.session_manager.stop()
         QMessageBox.critical(None, "Licencia", f"{message}\n\nLa aplicación se cerrará.")
         self.app.quit()
 
+    def _on_session_invalid(self, message: str) -> None:
+        """El servidor ya no acepta la sesión (usuario desactivado, contraseña cambiada en otro
+        equipo o sesión caducada): volver al inicio de sesión."""
+        if self.current_user is None or getattr(self, "_closing", False):
+            return
+        self._end_session()
+        QMessageBox.warning(None, "Sesión", f"{message}\n\nInicia sesión de nuevo.")
+        self._init_login()
+
+    def _start(self) -> None:
+        """Primer arranque de la empresa: crear el administrador. Si no, iniciar sesión."""
+        needs_admin, error = UserModel.needs_initial_admin()
+        if error:
+            QMessageBox.warning(None, "Conexión", error)
+        if needs_admin:
+            view = FirstAdminView()
+            self.first_admin_presenter = FirstAdminPresenter(view, on_created=self._after_login)
+            if view.exec() != FirstAdminView.DialogCode.Accepted:
+                QTimer.singleShot(0, self.app.quit)
+            return
+        self._init_login()
+
     def _init_login(self):
         self.login_view = LoginView()
-        self.login_presenter = LoginPresenter(self.login_view, on_login_success=self._initialize_main_view)
+        self.login_presenter = LoginPresenter(self.login_view, on_login_success=self._after_login)
         self.login_view.show()
+
+    def _after_login(self, user) -> None:
+        """Con una contraseña temporal, hay que cambiarla antes de entrar."""
+        if user.must_change_password:
+            changed = []
+            view = ChangePasswordView(ask_current=True, forced=True)
+            view.set_username(user.username)
+            self.change_password_presenter = ChangePasswordPresenter(
+                view=view, user_id=user.user_id, current_user=user,
+                status_handler=lambda *a, **k: None, on_own_changed=changed.append)
+            if view.exec() != ChangePasswordView.DialogCode.Accepted or not changed:
+                UserModel.logout()
+                self._init_login()
+                return
+            user = changed[0]
+        self._initialize_main_view(user)
 
     def _initialize_main_view(self, user) -> None:
         self.current_user = user
@@ -104,7 +149,8 @@ class MainApplication(QObject):
         self.open_dashboard()
 
         self.main_view.show()
-        self.login_view.close()
+        if hasattr(self, "login_view"):
+            self.login_view.close()
 
     def eventFilter(self, obj, event):
         """
@@ -129,8 +175,8 @@ class MainApplication(QObject):
         except Exception:
             sidebar.set_pending_badge(0)
 
-    def logout(self):
-        """Close the session and return to the login screen."""
+    def _end_session(self) -> None:
+        """Cierra la sesión local (temporizadores, ventana principal y token)."""
         if self.session_manager:
             self.session_manager.stop()
         self._session_label_timer.stop()
@@ -138,6 +184,11 @@ class MainApplication(QObject):
         if hasattr(self, 'main_view'):
             self.main_view.close()
         self.current_user = None
+        UserModel.logout()
+
+    def logout(self):
+        """Close the session and return to the login screen."""
+        self._end_session()
         self._init_login()
 
     def _handle_session_expired(self):
@@ -147,7 +198,10 @@ class MainApplication(QObject):
         if self.session_manager:
             self.session_manager.stop()
         self._session_label_timer.stop()
-        
+        self.app.removeEventFilter(self)
+        self.current_user = None
+        UserModel.logout()
+
         # Show expiration message
         QMessageBox.warning(
             self.main_view if hasattr(self, 'main_view') else None,
@@ -220,17 +274,25 @@ class MainApplication(QObject):
         self._show_module("users", self.user_view)
 
     def open_change_password_form(self, user_id: int) -> None:
-        change_password_view = ChangePasswordView()
-        target = UserModel.get_user_by_id(user_id)
-        change_password_view.set_username(target[0][1] if target else str(user_id))
+        own = user_id == self.current_user.user_id
+        change_password_view = ChangePasswordView(ask_current=own)
+        if own:
+            change_password_view.set_username(self.current_user.username)
+        else:
+            target = UserModel.get_user_by_id(user_id)
+            change_password_view.set_username(target[0][1] if target else str(user_id))
         self.change_password_presenter = ChangePasswordPresenter(
             view=change_password_view,
             user_id=user_id,
             current_user=self.current_user,
-            status_handler=self.status_bar_controller.show_message
+            status_handler=self.status_bar_controller.show_message,
+            on_own_changed=self._on_own_password_changed,
         )
 
         change_password_view.exec()
+
+    def _on_own_password_changed(self, user) -> None:
+        self.current_user = user
 
     def open_generic_form(self, entity_type: str = "material", on_item_selected=None) -> None:
         """
@@ -317,27 +379,12 @@ def main():
         sys.exit(0)
     license_monitor = LicenseMonitor(license_client, license_config.CHECK_INTERVAL_MS)
 
-    # Attempt database connection
-    if not connect_db():
-        print("\nFailed to connect to database.")
-        print("Please check your .env file and database credentials.\n")
-        QMessageBox.critical(
-            None,
-            "Base de datos",
-            "No se pudo conectar a la base de datos.\n\n"
-            "La licencia es válida, pero falta configurar la conexión a los datos del almacén.",
-        )
-        sys.exit(1)
-    
-    # Initialize main application with app reference
-    controller = MainApplication(app, license_monitor)
+    # Los datos del almacén se piden a la API con la misma licencia (ya no hay base local).
+    set_api(AlmacenApi(license_client, license_config.LFS_URL))
+
+    controller = MainApplication(app, license_monitor)  # noqa: F841 (vive mientras corre la app)
     license_monitor.start()
-    
-    # Cleanup on exit
-    exit_code = app.exec()
-    close_db()
-    
-    sys.exit(exit_code)
+    sys.exit(app.exec())
 
 if __name__ == "__main__":
     main()

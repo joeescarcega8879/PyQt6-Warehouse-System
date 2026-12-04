@@ -12,9 +12,13 @@ class ChangePasswordView(QDialog):
 
     password_edited = pyqtSignal(str)
 
-    def __init__(self):
+    def __init__(self, ask_current: bool = False, forced: bool = False):
         super().__init__()
+        self._ask_current = ask_current
+        self._forced = forced
         self.initialize_components()
+        if forced:
+            self.btn_cancel.setText("Cerrar sesión")
 
     def initialize_components(self):
         self.setWindowTitle("Cambiar contraseña")
@@ -49,9 +53,22 @@ class ChangePasswordView(QDialog):
         body.setContentsMargins(24, 20, 24, 20)
         body.setSpacing(14)
 
+        if self._forced:
+            aviso = ui.Banner("warning")
+            aviso.show_message("Tu contraseña es temporal: elige una nueva para continuar.")
+            body.addWidget(aviso)
         self.error_banner = ui.Banner("error")
         self.error_banner.setVisible(False)
         body.addWidget(self.error_banner)
+
+        self.current_box = ui.InputBox("Contraseña actual")
+        self.input_current = self.current_box.edit
+        self.input_current.setEchoMode(QLineEdit.EchoMode.Password)
+        self.current_field = ui.field("Contraseña actual", self.current_box)
+        if self._ask_current:
+            body.addLayout(self.current_field)
+        else:
+            self.current_box.setVisible(False)
 
         self.pw_box = ui.InputBox("Nueva contraseña")
         self.input_password = self.pw_box.edit
@@ -111,7 +128,7 @@ class ChangePasswordView(QDialog):
         root.addWidget(footer)
 
         self._rules_ok = False
-        self.input_password.setFocus()
+        (self.input_current if self._ask_current else self.input_password).setFocus()
 
     # ── behaviour ─────────────────────────────────────────────
     def _toggle_visibility(self):
@@ -168,6 +185,9 @@ class ChangePasswordView(QDialog):
 
     def get_button_box(self):
         return self.buttonBox
+
+    def get_current_password(self) -> str:
+        return self.input_current.text()
 
     def get_password(self) -> str:
         return self.input_password.text()
