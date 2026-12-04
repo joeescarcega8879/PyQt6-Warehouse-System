@@ -135,6 +135,11 @@ class Sidebar(QFrame):
         sess.addWidget(self.session_label, 1)
         lay.addLayout(sess)
 
+        self.license_label = QLabel("")
+        self.license_label.setObjectName("SessionLabel")
+        self.license_label.setVisible(False)
+        lay.addWidget(self.license_label)
+
         actions = QHBoxLayout()
         actions.setSpacing(8)
         self.btn_password = QPushButton("Contraseña")
@@ -167,6 +172,10 @@ class Sidebar(QFrame):
 
     def set_session_minutes(self, minutes: int) -> None:
         self.session_label.setText(f"La sesión expira en {minutes} min")
+
+    def set_license_text(self, text: str) -> None:
+        self.license_label.setText(text)
+        self.license_label.setVisible(bool(text))
 
     def set_pending_badge(self, count: int) -> None:
         self.badge.setText(str(count))

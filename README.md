@@ -68,6 +68,28 @@ Desktop mini-ERP/warehouse app built with Python + PyQt6 using an MVP architectu
 
 ---
 
+## License (LFS)
+
+The app requires a license from the LFS service (`https://api.licencesfservices.borderbyte.com.mx`).
+On first start it asks for the license key (`lfs_live_…` or `lfs_trial_…`); the refresh token is
+kept in the OS keychain (Windows Credential Manager). Every minute it checks the license in the
+background and closes if it was revoked or expired.
+
+| File | Purpose |
+|---|---|
+| `src/licensing/lfs_client.py` | Copy of the LFS reference client (do not edit here) |
+| `src/licensing/lfs_jwt_public.pem` | Public key that verifies the server's tokens (not secret) |
+| `src/licensing/config.py` | Server URL (`LFS_URL` env var overrides it), app name and version |
+
+## Windows installer
+
+`.github/workflows/build-windows.yml` runs the tests, builds the app with PyInstaller and the
+installer with Inno Setup (`packaging/warehouse.iss`) on every push to `main`. Download it from
+the run's **Artifacts** in the Actions tab. Bump `APP_VERSION` in `src/licensing/config.py` for a
+new version.
+
+---
+
 ## Database Management
 
 | File | Purpose |

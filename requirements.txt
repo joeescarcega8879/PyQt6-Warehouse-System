@@ -11,3 +11,7 @@ setuptools==80.9.0
 sip==6.12.0
 sqlparse==0.5.3
 wheel==0.45.1
+# Licencia (cliente LFS en src/licensing)
+httpx==0.29.0
+PyJWT[crypto]==2.15.1
+keyring==25.6.0

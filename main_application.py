@@ -36,6 +36,9 @@ from src.presenters.dashboard_presenter import DashboardPresenter
 from src.presenters.audit_presenter import AuditPresenter
 from src.models.dashboard_model import DashboardModel
 from src.models.user_model import UserModel
+from src.licensing import config as license_config
+from src.licensing.lfs_client import LfsClient
+from src.licensing.license_gate import LicenseMonitor, ensure_license
 
 
 class MainApplication(QObject):
@@ -45,14 +48,31 @@ class MainApplication(QObject):
     Inherits from QObject to support event filtering for session management.
     """
 
-    def __init__(self, app: QApplication):
+    def __init__(self, app: QApplication, license_monitor: LicenseMonitor | None = None):
         super().__init__()  # Initialize QObject
         self.app = app
+        self.license_text = ""
+        self.license_monitor = license_monitor
+        if license_monitor is not None:
+            license_monitor.status_changed.connect(self._on_license_status)
+            license_monitor.terminated.connect(self._on_license_terminated)
         self.session_manager = None
         self.current_user = None
         self._session_label_timer = QTimer(self)
         self._session_label_timer.timeout.connect(self._refresh_sidebar_status)
         self._init_login()
+
+    def _on_license_status(self, text: str) -> None:
+        self.license_text = text
+        if hasattr(self, "main_view"):
+            self.main_view.sidebar.set_license_text(text)
+
+    def _on_license_terminated(self, message: str) -> None:
+        """Licencia revocada/vencida o sin gracia: avisar y cerrar (sin perder la BD abierta)."""
+        if self.session_manager:
+            self.session_manager.stop()
+        QMessageBox.critical(None, "Licencia", f"{message}\n\nLa aplicación se cerrará.")
+        self.app.quit()
 
     def _init_login(self):
         self.login_view = LoginView()
@@ -77,6 +97,7 @@ class MainApplication(QObject):
         self.session_manager.start()
 
         self._refresh_sidebar_status()
+        self.main_view.sidebar.set_license_text(self.license_text)
         self._session_label_timer.start(30_000)
         self.open_dashboard()
 
@@ -282,14 +303,32 @@ def main():
         print(f"  Warehouse System - {AppConfig.ENV.upper()}")
         print(f"{'='*50}\n")
     
+    # Licencia: sin una válida no se abre la app.
+    license_client = LfsClient(
+        license_config.LFS_URL,
+        license_config.public_keys(),
+        app_name=license_config.APP_NAME,
+        app_version=license_config.APP_VERSION,
+    )
+    if not ensure_license(license_client):
+        sys.exit(0)
+    license_monitor = LicenseMonitor(license_client, license_config.CHECK_INTERVAL_MS)
+
     # Attempt database connection
     if not connect_db():
         print("\nFailed to connect to database.")
         print("Please check your .env file and database credentials.\n")
+        QMessageBox.critical(
+            None,
+            "Base de datos",
+            "No se pudo conectar a la base de datos.\n\n"
+            "La licencia es válida, pero falta configurar la conexión a los datos del almacén.",
+        )
         sys.exit(1)
     
     # Initialize main application with app reference
-    controller = MainApplication(app)
+    controller = MainApplication(app, license_monitor)
+    license_monitor.start()
     
     # Cleanup on exit
     exit_code = app.exec()
