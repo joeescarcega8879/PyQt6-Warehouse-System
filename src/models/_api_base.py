@@ -41,3 +41,10 @@ def texto(v: str | None) -> str | None:
         return None
     v = str(v).strip()
     return v or None
+
+
+def cantidad(v) -> str:
+    """Cantidad con 3 decimales exactos, como texto: 0.1 + 0.2 no llega como 0.30000000000000004."""
+    from decimal import ROUND_HALF_UP, Decimal
+
+    return str(Decimal(str(v)).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP))
